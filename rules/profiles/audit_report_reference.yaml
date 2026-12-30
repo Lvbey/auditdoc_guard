@@ -1,0 +1,116 @@
+# 参考模板声明（SRS 12.2）：本规范仅为通用审计报告格式参考示例，不代表国家强制标准。
+profile:
+  name: 通用审计报告规范（参考模板）
+  version: "1.0"
+  is_reference_template: true
+  description: "面向审计报告与财务报告的格式检查参考模板，含金额列专项对齐与小数位数一致性检查。"
+
+classification:
+  unknown_paragraph_policy: needs_confirmation
+
+report_title:
+  font:
+    east_asia: 黑体
+    latin: Times New Roman
+    size_pt: 22
+    bold: true
+  alignment: CENTER
+
+heading1:
+  font:
+    east_asia: 黑体
+    latin: Times New Roman
+    size_pt: 16
+    bold: true
+  alignment: LEFT
+
+heading2:
+  font:
+    east_asia: 楷体
+    latin: Times New Roman
+    size_pt: 14
+    bold: true
+  alignment: LEFT
+
+heading3:
+  font:
+    east_asia: 仿宋
+    latin: Times New Roman
+    size_pt: 12
+    bold: true
+  alignment: LEFT
+
+body:
+  font:
+    east_asia: 宋体
+    latin: Times New Roman
+    digit_font: Times New Roman
+    size_pt: 12
+    bold: false
+    italic: false
+    underline: false
+    strike: false
+  alignment: JUSTIFY
+  first_line_indent_chars: 2.0
+  indent_tolerance_chars: 0.25
+
+date:
+  alignment: RIGHT
+
+signature:
+  alignment: RIGHT
+
+table_title:
+  font:
+    east_asia: 黑体
+    size_pt: 12
+    bold: true
+  alignment: CENTER
+
+table:
+  header:
+    font:
+      east_asia: 宋体
+      size_pt: 10.5
+      bold: true
+    alignment: CENTER
+  text:
+    font:
+      east_asia: 宋体
+      latin: Times New Roman
+      size_pt: 10.5
+    alignment: LEFT
+  serial:
+    alignment: CENTER
+  amount:
+    font:
+      east_asia: 宋体
+      latin: Times New Roman
+      size_pt: 10.5
+    alignment: RIGHT
+    decimal_places: 2
+    check_decimal_consistency: true
+    require_thousand_separator: true
+
+page:
+  paper_size: A4
+  orientation: PORTRAIT
+  margin_top_mm: 25.4
+  margin_bottom_mm: 25.4
+  margin_left_mm: 31.8
+  margin_right_mm: 31.8
+  margin_tolerance_mm: 2.0
+  check_section_differences: true
+
+invisible_chars:
+  check_consecutive_spaces: true
+  check_tabs: true
+  check_fullwidth_space: true
+
+hidden_info:
+  check_revisions: true
+  check_comments: true
+  check_hidden_text: true
+  check_author_metadata: true
+  check_external_links: true
+  check_embedded_objects: true

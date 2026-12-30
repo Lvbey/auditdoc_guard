@@ -3,6 +3,7 @@
 功能：
 - 识别表格表头行（优先 w:tblHeader，否则默认第 1 行；支持多层跨列表头）
 - 识别表格列类型：序号列、文字列、金额列、数量列、日期列、比例列、未知列
+- 支持通过 YAML 规范配置自定义金额列表头关键词与排除关键词
 - 按规则检查表头与普通单元格（非金额列）的字体、字号、加粗、对齐方式
 - 金额列的专项检查交由 checks/amount_checker.py 独立执行，避免重复报错
 """
@@ -10,7 +11,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from checks.alignment_checker import ALIGN_CN, format_alignment_cn, normalize_expected_alignments
 from checks.font_checker import FontChecker
@@ -26,9 +27,31 @@ from core.models import (
     TableColumnType,
 )
 
-# SRS 7.3 / 7.4 表头关键词映射
+# SRS 7.3 / 7.4 默认表头关键词映射
+DEFAULT_AMOUNT_HEADER_KEYWORDS: Tuple[str, ...] = (
+    "金额",
+    "合计",
+    "余额",
+    "费用",
+    "原值",
+    "净值",
+    "收入",
+    "支出",
+    "成本",
+    "税额",
+    "利润",
+    "价款",
+    "款项",
+    "审定",
+    "账面",
+    "差异",
+    "万元",
+    "元）",
+    "(元)",
+)
+
 HEADER_KEYWORDS: List[Tuple[TableColumnType, Tuple[str, ...]]] = [
-    (TableColumnType.AMOUNT, ("金额", "合计", "余额", "费用", "原值", "净值", "收入", "支出", "成本", "税额", "利润", "价款", "款项", "审定", "账面", "差异", "万元", "元）", "(元)")),
+    (TableColumnType.AMOUNT, DEFAULT_AMOUNT_HEADER_KEYWORDS),
     (TableColumnType.RATIO, ("比例", "占比", "增长率", "变动率", "比率", "百分比", "%", "％", "毛利率")),
     (TableColumnType.SERIAL, ("序号", "编号", "no.", "no", "序")),
     (TableColumnType.QUANTITY, ("数量", "个数", "次数", "件数", "台数", "人数", "笔数")),
@@ -64,23 +87,46 @@ def build_column_headers(table: ParsedTable, header_row_indices: List[int]) -> D
     return {col: " / ".join(parts) for col, parts in col_texts.items()}
 
 
+def _normalize_keyword_list(raw: Any) -> Tuple[str, ...]:
+    if not isinstance(raw, (list, tuple)):
+        return ()
+    return tuple(str(k).strip().lower() for k in raw if str(k).strip())
+
+
 def classify_table_columns(
     table: ParsedTable,
+    amt_cfg: Optional[Dict[str, Any]] = None,
 ) -> Tuple[List[int], Dict[int, str], Dict[int, TableColumnType]]:
-    """返回 (header_row_indices, col_header_texts, col_types)。"""
+    """返回 (header_row_indices, col_header_texts, col_types)。
+
+    支持通过 amt_cfg 传入：
+    - header_keywords: 自定义金额列表头关键词列表（覆盖默认金额关键词）
+    - exclude_keywords: 明确排除的金额列表头关键词列表（命中后不判为金额列）
+    """
     header_rows = detect_header_row_indices(table)
     col_headers = build_column_headers(table, header_rows)
     col_types: Dict[int, TableColumnType] = {}
 
+    custom_amt_kws = _normalize_keyword_list(amt_cfg.get("header_keywords")) if isinstance(amt_cfg, dict) else ()
+    exclude_amt_kws = _normalize_keyword_list(amt_cfg.get("exclude_keywords")) if isinstance(amt_cfg, dict) else ()
+    effective_amt_kws = custom_amt_kws if custom_amt_kws else tuple(k.lower() for k in DEFAULT_AMOUNT_HEADER_KEYWORDS)
+
+    keyword_rules: List[Tuple[TableColumnType, Tuple[str, ...]]] = [
+        (TableColumnType.AMOUNT, effective_amt_kws),
+        *HEADER_KEYWORDS[1:],
+    ]
+
     for col in range(1, table.max_col_count + 1):
         header_txt = col_headers.get(col, "")
         low = header_txt.lower()
+        is_excluded_from_amount = bool(exclude_amt_kws and any(kw in low for kw in exclude_amt_kws))
         matched: TableColumnType = TableColumnType.UNKNOWN
 
         # 1. 优先根据表头关键词识别（SRS 7.3）
-        for ctype, keywords in HEADER_KEYWORDS:
+        for ctype, keywords in keyword_rules:
+            if ctype == TableColumnType.AMOUNT and is_excluded_from_amount:
+                continue
             if any(kw in low for kw in keywords):
-                # 防止“序号”被误判或“项目名称”等冲突
                 matched = ctype
                 break
 
@@ -133,8 +179,10 @@ class TableChecker:
         if not isinstance(table_cfg, dict):
             return issues, passed
 
+        amt_cfg = table_cfg.get("amount") if isinstance(table_cfg.get("amount"), dict) else None
+
         for table in doc.iter_all_tables():
-            header_rows, _, col_types = classify_table_columns(table)
+            header_rows, _, col_types = classify_table_columns(table, amt_cfg=amt_cfg)
             for row in table.rows:
                 is_header = row.row_index in header_rows
                 for cell in row.cells:

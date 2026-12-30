@@ -31,12 +31,35 @@ from core.models import (
     ParsedDocument,
     Severity,
 )
+from rules.check_items import (
+    ITEMS_BY_MODULE,
+    filter_issues_by_enabled,
+    module_enabled,
+)
 from rules.rule_manager import RuleManager
+
+
+# 8 大模块开关字段名 ↔ 注册表模块 ID
+_OPTION_FIELD_TO_MODULE = {
+    "check_font": "font",
+    "check_alignment": "alignment",
+    "check_paragraph": "paragraph",
+    "check_table": "table",
+    "check_amount": "amount",
+    "check_invisible_chars": "invisible_chars",
+    "check_page": "page",
+    "check_hidden_info": "hidden_info",
+}
 
 
 @dataclass
 class CheckOptions:
-    """检查任务模块开关（SRS 4.2：默认启用全部检查项目）。"""
+    """检查任务模块开关（SRS 4.2：默认启用全部检查项目）。
+
+    ``enabled_items``：细粒度子项启用状态（{item_id: bool}）。
+    为 None 时表示全部启用；不为 None 时模块开关自动按子项状态推导
+    （模块下任一子项启用即视为模块启用），无需再单独维护模块开关。
+    """
 
     check_font: bool = True
     check_alignment: bool = True
@@ -46,6 +69,16 @@ class CheckOptions:
     check_invisible_chars: bool = True
     check_page: bool = True
     check_hidden_info: bool = True
+    enabled_items: Optional[Dict[str, bool]] = None
+
+    def is_module_enabled(self, module: str) -> bool:
+        """细粒度子项优先：有子项状态时按子项推导，否则用模块开关。"""
+        if self.enabled_items is not None:
+            return module_enabled(self.enabled_items, module)
+        field_name = next(
+            (k for k, v in _OPTION_FIELD_TO_MODULE.items() if v == module), None
+        )
+        return bool(getattr(self, field_name)) if field_name else True
 
 
 class CheckEngine:
@@ -117,21 +150,27 @@ class CheckEngine:
         # 2. 按启用开关依次执行八大检查器
         all_issues: List[CheckIssue] = []
         total_passed = 0
+        skipped_count = 0
 
         checkers = [
-            (opts.check_font, self.font_checker),
-            (opts.check_alignment, self.alignment_checker),
-            (opts.check_paragraph, self.paragraph_checker),
-            (opts.check_table, self.table_checker),
-            (opts.check_amount, self.amount_checker),
-            (opts.check_invisible_chars, self.invisible_char_checker),
-            (opts.check_page, self.page_checker),
-            (opts.check_hidden_info, self.hidden_info_checker),
+            ("font", self.font_checker),
+            ("alignment", self.alignment_checker),
+            ("paragraph", self.paragraph_checker),
+            ("table", self.table_checker),
+            ("amount", self.amount_checker),
+            ("invisible_chars", self.invisible_char_checker),
+            ("page", self.page_checker),
+            ("hidden_info", self.hidden_info_checker),
         ]
-        for enabled, checker in checkers:
-            if not enabled:
+        for module, checker in checkers:
+            if not opts.is_module_enabled(module):
                 continue
             issues, passed = checker.check(doc, config)
+            # 细粒度子项过滤：被禁用子项产生的问题不进入结果
+            if opts.enabled_items is not None:
+                issues, removed = filter_issues_by_enabled(issues, opts.enabled_items)
+                if removed:
+                    skipped_count += removed
             all_issues.extend(issues)
             total_passed += passed
 
@@ -142,6 +181,12 @@ class CheckEngine:
         # 4. 汇总统计指标（SRS 13.1）
         stats = self._compute_statistics(doc, all_issues, total_passed)
 
+        parse_limitations = list(doc.parse_limitations)
+        if skipped_count:
+            parse_limitations.append(
+                f"已按检查项配置跳过 {skipped_count} 处被禁用子项的问题。"
+            )
+
         return DocumentCheckResult(
             file_name=doc.file_name,
             file_path=doc.file_path,
@@ -151,7 +196,7 @@ class CheckEngine:
             status="ok",
             statistics=stats,
             issues=all_issues,
-            parse_limitations=doc.parse_limitations,
+            parse_limitations=parse_limitations,
         )
 
     def check_batch(

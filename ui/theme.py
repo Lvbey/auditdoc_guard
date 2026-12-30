@@ -13,6 +13,25 @@ QWidget {
     background-color: #1E293B;
     border-right: 1px solid #0F172A;
 }
+#SidebarToggle {
+    background-color: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 2px 8px;
+    color: #94A3B8;
+    font-size: 16px;
+    font-weight: 700;
+}
+#SidebarToggle:hover {
+    background-color: #334155;
+    color: #FFFFFF;
+}
+#Sidebar[collapsed="true"] {
+    border-right: 1px solid #0F172A;
+}
+#Sidebar[collapsed="true"] #SidebarToggle {
+    padding: 2px 0;
+}
 #AppLogoTitle {
     color: #F8FAFC;
     font-size: 17px;
@@ -40,6 +59,10 @@ QPushButton[nav="true"][active="true"] {
     background-color: #2563EB;
     color: #FFFFFF;
     font-weight: 600;
+}
+QPushButton[nav="true"][collapsed="true"] {
+    text-align: center;
+    padding: 11px 0;
 }
 QFrame[card="true"] {
     background-color: #FFFFFF;

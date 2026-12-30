@@ -237,6 +237,32 @@ class LocationRef:
             "page_number": self.page_number,
         }
 
+    def locate_hint(self) -> str:
+        """给出在 Word 中快速找到该位置的 Humans 可操作指引。"""
+        a = self.area
+        if a == ContentArea.BODY:
+            if self.paragraph_index is not None:
+                return (
+                    f"正文第 {self.paragraph_index} 个段落（Word 中可用 Ctrl+H 搜索下方文本定位；"
+                    f"段落序号从文档第一个空行算起，含空行）"
+                )
+            return "正文区域"
+        if a == ContentArea.TABLE:
+            base = f"正文中第 {self.table_index} 个表格"
+            if self.row_index is not None and self.col_index is not None:
+                return f"{base}，第 {self.row_index} 行第 {self.col_index} 列单元格"
+            return base
+        if a in (ContentArea.HEADER, ContentArea.FOOTER):
+            part = self.part_name.split("/")[-1] if self.part_name else ""
+            return f"{'页眉' if a == ContentArea.HEADER else '页脚'}区域（{part}），双击页面顶部/底部进入编辑后查找"
+        if a == ContentArea.FOOTNOTE:
+            return f"脚注编号 {self.note_id or '?'}（页面底部注释区）"
+        if a == ContentArea.ENDNOTE:
+            return f"尾注编号 {self.note_id or '?'}（文档末尾注释区）"
+        if a == ContentArea.TEXTBOX:
+            return f"文本框内第 {self.paragraph_index} 段（需点击文本框进入编辑）"
+        return a.value
+
 
 @dataclass
 class ParsedRun:
@@ -289,6 +315,15 @@ class ParsedParagraph:
             "effective_format": self.effective_format.to_dict(),
             "run_count": len(self.runs),
         }
+
+
+def build_paragraph_snippet(para: ParsedParagraph, max_len: int = 40) -> str:
+    """构造带定位信息的段落文本片段，方便用户在原文中直接核对。"""
+    preview = para.text.strip()[:max_len]
+    if not preview:
+        preview = "（空段落）"
+    role = para.role.value if para.role else "unknown"
+    return f"{preview} ｜ 角色：{role}"
 
 
 @dataclass

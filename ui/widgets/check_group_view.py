@@ -1,0 +1,130 @@
+"""检查项只读分组展示组件（文档检查页用）。
+
+按分组（字体与字号 / 段落对齐 / …）以标签流的形式展示当前规范**已组装启用**
+的检查项及其值，例如「正文中文字体：宋体」「金额列对齐方式：右对齐」。
+不提供勾选框——规范检查什么由「检查规范」页统一组装，检查页只负责按组展示。
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional, Tuple
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
+from rules.check_catalog import CHECK_GROUPS, GROUP_LABEL, checks_summary, merge_checks_with_config
+
+
+class _Pill(QLabel):
+    """单个检查项标签：名称 + 值。"""
+
+    def __init__(self, label: str, value: str, parent=None) -> None:
+        text = f"{label}：{value}" if value and value != "—" else label
+        super().__init__(text)
+        self.setToolTip(text)
+        self.setStyleSheet(
+            "QLabel { background: #F1F5F9; color: #334155; border-radius: 10px; "
+            "padding: 3px 10px; font-size: 12px; }"
+        )
+
+
+class _GroupRow(QWidget):
+    """一个分组行：左侧分组名，右侧换行排列的检查项标签。"""
+
+    WRAP_LIMIT = 5  # 每行最多放几个标签，超出自动换行
+
+    def __init__(self, group_label: str, entries: List[Tuple[str, str]], parent=None) -> None:
+        super().__init__(parent)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 4, 0, 4)
+        layout.setSpacing(12)
+
+        name = QLabel(group_label)
+        name.setFixedWidth(150)
+        name.setStyleSheet("font-weight: 600; color: #0F172A;")
+        name.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(name, 0)
+
+        # 用垂直布局承载多行，每行一个 QHBoxLayout
+        vbox = QVBoxLayout()
+        vbox.setContentsMargins(0, 0, 0, 0)
+        vbox.setSpacing(6)
+        row: Optional[QHBoxLayout] = None
+        for idx, (label, value) in enumerate(entries):
+            if idx % self.WRAP_LIMIT == 0:
+                row = QHBoxLayout()
+                row.setContentsMargins(0, 0, 0, 0)
+                row.setSpacing(6)
+                vbox.addLayout(row)
+            row.addWidget(_Pill(label, value))
+        if row is not None:
+            row.addStretch()
+        layout.addLayout(vbox, 1)
+
+
+class CheckGroupView(QWidget):
+    """按组只读展示当前规范启用的检查项。"""
+
+    link_to_rules = Signal()  # 用户点击「去组装」时发出
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(6)
+
+        head = QHBoxLayout()
+        self.lbl_summary = QLabel("尚未选择检查规范。")
+        self.lbl_summary.setStyleSheet("color: #475569; font-size: 12px;")
+        head.addWidget(self.lbl_summary, 1)
+        self.btn_go_rules = QLabel("在「检查规范」页组装检查项 ›")
+        self.btn_go_rules.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_go_rules.setStyleSheet("color: #2563EB; font-size: 12px; text-decoration: underline;")
+        self.btn_go_rules.mousePressEvent = lambda _e: self.link_to_rules.emit()  # type: ignore[method-assign]
+        head.addWidget(self.btn_go_rules)
+        outer.addLayout(head)
+
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setMinimumHeight(160)
+        self._scroll.setMaximumHeight(260)
+        self._body = QWidget()
+        self._body_layout = QVBoxLayout(self._body)
+        self._body_layout.setContentsMargins(0, 0, 0, 0)
+        self._body_layout.setSpacing(2)
+        self._body_layout.addStretch()
+        self._scroll.setWidget(self._body)
+        outer.addWidget(self._scroll, 1)
+
+    def set_config(self, config: Optional[Dict[str, Any]]) -> None:
+        """按规范刷新展示（仅显示已启用的检查项）。"""
+        checks = merge_checks_with_config(config or {})
+        summary = checks_summary(checks)
+        enabled_count = sum(1 for st in checks.values() if st.get("enabled"))
+        total = len(checks)
+
+        # 清空旧内容（保留末尾 stretch）
+        while self._body_layout.count() > 1:
+            item = self._body_layout.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.deleteLater()
+
+        for group_id, group_label in CHECK_GROUPS:
+            entries = summary.get(group_id, [])
+            if not entries:
+                continue
+            self._body_layout.insertWidget(self._body_layout.count() - 1, _GroupRow(group_label, entries))
+
+        if enabled_count == 0:
+            self.lbl_summary.setText("当前规范未启用任何检查项，请先在「检查规范」页组装。")
+        else:
+            self.lbl_summary.setText(f"当前规范已组装 {enabled_count} 项检查（共 {total} 项可选），按组展示如下：")

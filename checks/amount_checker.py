@@ -4,7 +4,9 @@
 1. 合并单元格不能简单按普通列处理（跳过跨列合并与垂直合并续行，避免错列误报）。
 2. 支持跨列金额表头（依赖 build_column_headers 的 gridSpan 透传）。
 3. 不能仅根据单元格包含数字就判定为金额列（序号、年份、数量等不判为金额）。
-4. 金额识别不确定时（如无金额表头但整列均为带小数位/千分位的财务数字），标记为待确认而非直接判错。
+4. 金额识别不确定时（如无金额表头但整列均为带小数位/千分位的财务数字），默认标记为待确认而非直接判错；
+   同时支持在规范中配置 `suspected_column_policy`（needs_confirmation / treat_as_amount / ignore）、
+   `header_keywords`（金额列表头关键词）与 `exclude_keywords`（排除关键词）。
 5. 数字格式检查（小数位数一致性、千分位）与对齐方式检查分开执行。
 """
 
@@ -89,12 +91,19 @@ class AmountChecker:
         issues: List[CheckIssue] = []
         passed = 0
 
-        header_rows, col_headers, col_types = classify_table_columns(table)
+        header_rows, col_headers, col_types = classify_table_columns(table, amt_cfg=amt_cfg)
         expected_aligns = normalize_expected_alignments(amt_cfg.get("alignment"))
         font_cfg = amt_cfg.get("font")
         expected_decimals = amt_cfg.get("decimal_places")
         check_dec_consistency = bool(amt_cfg.get("check_decimal_consistency", True))
         require_comma = bool(amt_cfg.get("require_thousand_separator", False))
+        check_nonnum = bool(amt_cfg.get("check_format_nonnum", True))
+        suspected_policy = str(amt_cfg.get("suspected_column_policy", "needs_confirmation")).strip().lower()
+        exclude_kws = tuple(
+            str(k).strip().lower()
+            for k in (amt_cfg.get("exclude_keywords") or [])
+            if str(k).strip()
+        )
 
         for col in range(1, table.max_col_count + 1):
             col_type = col_types.get(col, TableColumnType.UNKNOWN)
@@ -102,31 +111,43 @@ class AmountChecker:
             if not col_cells:
                 continue
 
-            # SRS 7.4 #3 & #4：未知表头列若全为疑似金额格式，不盲目判错，标记为待确认
+            header_text = col_headers.get(col, "")
+            is_excluded = bool(exclude_kws and any(kw in header_text.lower() for kw in exclude_kws))
+
+            # SRS 7.4 #3 & #4：未知表头列若全为疑似金额格式，按规范策略处理
             if col_type == TableColumnType.UNKNOWN:
+                if is_excluded or suspected_policy == "ignore":
+                    continue
                 non_empty = [c.text.strip() for c in col_cells if c.text.strip() not in EMPTY_AMOUNT_PLACEHOLDERS]
                 if len(non_empty) >= 2 and all(RE_SUSPECTED_AMOUNT.match(v) for v in non_empty):
-                    issues.append(
-                        CheckIssue(
-                            issue_id=0,
-                            file_name=file_name,
-                            location=LocationRef(
-                                area=ContentArea.TABLE,
-                                table_index=table.table_index,
-                                row_index=header_rows[0] if header_rows else 1,
-                                col_index=col,
-                                nested_table_path=table.nested_path,
-                            ),
-                            category=IssueCategory.AMOUNT,
-                            check_item="疑似金额列识别",
-                            actual_value=f"表头「{col_headers.get(col, '空')}」未含金额关键词，但内容均为财务数字",
-                            expected_value="确认是否应纳入金额列检查",
-                            severity=Severity.NEEDS_CONFIRMATION,
-                            rule_id="AMT-COL-CONFIRM",
-                            suggestion="该列可能是金额列但表头未明确标注，请人工确认其格式与对齐方式。",
+                    if suspected_policy == "treat_as_amount":
+                        col_type = TableColumnType.AMOUNT
+                    else:
+                        sample_preview = "、".join(non_empty[:3])
+                        issues.append(
+                            CheckIssue(
+                                issue_id=0,
+                                file_name=file_name,
+                                location=LocationRef(
+                                    area=ContentArea.TABLE,
+                                    table_index=table.table_index,
+                                    row_index=header_rows[0] if header_rows else 1,
+                                    col_index=col,
+                                    nested_table_path=table.nested_path,
+                                ),
+                                category=IssueCategory.AMOUNT,
+                                check_item="疑似金额列识别",
+                                actual_value=f"表头「{header_text or '空'}」未含金额关键词，但内容均为财务数字",
+                                expected_value="确认是否应纳入金额列检查",
+                                severity=Severity.NEEDS_CONFIRMATION,
+                                rule_id="AMT-COL-CONFIRM",
+                                suggestion="该列可能是金额列但表头未明确标注，可在「检查规范」中补充金额列表头关键词或调整疑似金额列策略。",
+                                text_snippet=f"表头：{header_text or '空'}｜示例：{sample_preview}"[:48],
+                            )
                         )
-                    )
-                continue
+                        continue
+                else:
+                    continue
 
             if col_type != TableColumnType.AMOUNT:
                 continue
@@ -213,6 +234,8 @@ class AmountChecker:
                     nested_table_path=table.nested_path,
                 )
                 if parsed_num is None:
+                    if not check_nonnum:
+                        continue
                     # 金额列出现非数字说明文字（如“见附注”）-> 待确认，不直接判错
                     issues.append(
                         CheckIssue(

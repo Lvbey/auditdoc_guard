@@ -11,6 +11,7 @@ from typing import Any, Dict, List
 
 VALID_ALIGNMENTS = {"LEFT", "CENTER", "RIGHT", "JUSTIFY", "DISTRIBUTE"}
 VALID_ORIENTATIONS = {"PORTRAIT", "LANDSCAPE"}
+VALID_SUSPECTED_AMOUNT_POLICIES = {"needs_confirmation", "treat_as_amount", "ignore"}
 ROLE_SECTIONS = (
     "report_title",
     "heading1",
@@ -95,6 +96,17 @@ class RuleValidator:
                     dec = amt_cfg.get("decimal_places")
                     if dec is not None and (not isinstance(dec, int) or dec < 0 or dec > 6):
                         errors.append("table.amount.decimal_places 必须为 0 到 6 之间的整数。")
+                    policy = amt_cfg.get("suspected_column_policy")
+                    if policy is not None and str(policy).lower() not in VALID_SUSPECTED_AMOUNT_POLICIES:
+                        errors.append(
+                            f"table.amount.suspected_column_policy 仅支持 {sorted(VALID_SUSPECTED_AMOUNT_POLICIES)}，当前为：{policy}"
+                        )
+                    for kw_field in ("header_keywords", "exclude_keywords"):
+                        kws = amt_cfg.get(kw_field)
+                        if kws is not None and (
+                            not isinstance(kws, list) or not all(isinstance(x, str) for x in kws)
+                        ):
+                            errors.append(f"table.amount.{kw_field} 必须为字符串列表。")
 
         # 4. 校验页面设置规则
         page_cfg = config.get("page")

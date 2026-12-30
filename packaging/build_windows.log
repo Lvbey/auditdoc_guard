@@ -1,0 +1,258 @@
+﻿**********************
+Windows PowerShell 脚本开始
+开始时间: 20261230195826
+用户名: HOME\Lvbey
+RunAs 用户: HOME\Lvbey
+配置名称: 
+计算机: HOME (Microsoft Windows NT 10.0.19045.0)
+主机应用程序: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -Command if((Get-ExecutionPolicy ) -ne 'AllSigned') { Set-ExecutionPolicy -Scope Process Bypass }; & 'E:\ai-fina\auditdoc_guard_v1.0.0\packaging\build_windows.ps1'
+进程 ID: 17888
+PSVersion: 5.1.19041.6456
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.19041.6456
+BuildVersion: 10.0.19041.6456
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+
+=== [1/4] 安装运行与打包依赖 ===
+Defaulting to user installation because normal site-packages is not writeable
+Looking in indexes: https://mirrors.cloud.tencent.com/pypi/simple/
+Requirement already satisfied: pyinstaller in c:\users\lvbey\appdata\roaming\python\python312\site-packages (6.22.3)
+Requirement already satisfied: pypdf in c:\users\lvbey\appdata\roaming\python\python312\site-packages (7.4.2)
+Requirement already satisfied: python-docx>=1.1.0 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from -r requirements.txt (line 1)) (1.2.0)
+Requirement already satisfied: lxml>=5.0.0 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from -r requirements.txt (line 2)) (6.1.1)
+Requirement already satisfied: PyYAML>=6.0 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from -r requirements.txt (line 3)) (6.0.2)
+Requirement already satisfied: openpyxl>=3.1.0 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from -r requirements.txt (line 4)) (3.1.5)
+Requirement already satisfied: Jinja2>=3.1.0 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from -r requirements.txt (line 5)) (3.1.6)
+Requirement already satisfied: PySide6>=6.6.0 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from -r requirements.txt (line 6)) (6.12.1)
+Requirement already satisfied: altgraph in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from pyinstaller) (0.17.5)
+Requirement already satisfied: packaging>=22.0 in c:\programdata\miniconda3\lib\site-packages (from pyinstaller) (24.2)
+Requirement already satisfied: pefile>=2022.5.30 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from pyinstaller) (2024.8.26)
+Requirement already satisfied: pyinstaller-hooks-contrib>=2026.7 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from pyinstaller) (2026.11)
+Requirement already satisfied: pywin32-ctypes>=0.2.1 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from pyinstaller) (0.2.3)
+Requirement already satisfied: setuptools>=42.0.0 in c:\programdata\miniconda3\lib\site-packages (from pyinstaller) (75.8.0)
+Requirement already satisfied: typing_extensions>=4.9.0 in c:\programdata\miniconda3\lib\site-packages (from python-docx>=1.1.0->-r requirements.txt (line 1)) (4.12.2)
+Requirement already satisfied: et-xmlfile in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from openpyxl>=3.1.0->-r requirements.txt (line 4)) (2.0.0)
+Requirement already satisfied: MarkupSafe>=2.0 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from Jinja2>=3.1.0->-r requirements.txt (line 5)) (3.0.3)
+Requirement already satisfied: PySide6_Essentials==6.12.1 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from PySide6>=6.6.0->-r requirements.txt (line 6)) (6.12.1)
+Requirement already satisfied: PySide6_Addons==6.12.1 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from PySide6>=6.6.0->-r requirements.txt (line 6)) (6.12.1)
+Requirement already satisfied: PySide6_WebEngine==6.12.1.140 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from PySide6>=6.6.0->-r requirements.txt (line 6)) (6.12.1.140
+)
+Requirement already satisfied: PySide6_Pdf==6.12.1.140 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from PySide6>=6.6.0->-r requirements.txt (line 6)) (6.12.1.140)
+Requirement already satisfied: shiboken6==6.12.1 in c:\users\lvbey\appdata\roaming\python\python312\site-packages (from PySide6_Essentials==6.12.1->PySide6>=6.6.0->-r requirements.txt (line
+ 6)) (6.12.1)
+
+=== [2/4] 运行全量单元测试门禁 ===
+E:\ai-fina\auditdoc_guard_v1.0.0\tests\generate_samples.py:374: FutureWarning: Truth-testing of elements was a source of confusion and will always return True in future versions. Use specif
+ic 'len(elem)' or 'elem is not None' test instead.
+  rFonts = rPr.find(qn("w:rFonts")) or OxmlElement("w:rFonts")
+test_batch_check_resilience_with_corrupt_file (test_check_engine.TestCheckEngineStage2.test_batch_check_resilience_with_corrupt_file) ... ok
+test_cli_check_and_profiles (test_check_engine.TestCheckEngineStage2.test_cli_check_and_profiles) ... ok
+test_full_audit_report_check_end_to_end (test_check_engine.TestCheckEngineStage2.test_full_audit_report_check_end_to_end) ... ok
+test_hidden_info_checker_risk_classification (test_check_engine.TestCheckEngineStage2.test_hidden_info_checker_risk_classification) ... ok
+test_alignment_sample (test_document_parser.TestDocumentParser.test_alignment_sample) ... ok
+test_edge_cases_hidden_info_and_revisions (test_document_parser.TestDocumentParser.test_edge_cases_hidden_info_and_revisions) ... ok
+test_file_validation_rejections (test_document_parser.TestDocumentParser.test_file_validation_rejections) ... ok
+test_font_and_inheritance_sample (test_document_parser.TestDocumentParser.test_font_and_inheritance_sample) ... ok
+test_tables_merged_and_nested_sample (test_document_parser.TestDocumentParser.test_tables_merged_and_nested_sample) ... ok
+test_all_gui_python_modules_compile_cleanly (test_history_and_ui_state.TestStage3HistoryAndUIState.test_all_gui_python_modules_compile_cleanly) ... ok
+test_app_settings_persistence (test_history_and_ui_state.TestStage3HistoryAndUIState.test_app_settings_persistence) ... ok
+test_rule_form_roundtrip_passes_validator (test_history_and_ui_state.TestStage3HistoryAndUIState.test_rule_form_roundtrip_passes_validator) ... ok
+test_sqlite_history_crud_and_search (test_history_and_ui_state.TestStage3HistoryAndUIState.test_sqlite_history_crud_and_search) ... ok
+test_ui_state_aggregation_and_filtering (test_history_and_ui_state.TestStage3HistoryAndUIState.test_ui_state_aggregation_and_filtering) ... ok
+test_all_srs_8_2_chars_detected_and_no_false_positives (test_invisible_char_checker.TestInvisibleCharCheckerAndCLI.test_all_srs_8_2_chars_detected_and_no_false_positives) ... ok
+test_cli_inspect_single_and_batch_json (test_invisible_char_checker.TestInvisibleCharCheckerAndCLI.test_cli_inspect_single_and_batch_json) ... ok
+test_cli_export_xlsx_and_html (test_reports_and_pagination.TestStage4ReportsAndPagination.test_cli_export_xlsx_and_html) ... ok
+test_default_report_naming_convention (test_reports_and_pagination.TestStage4ReportsAndPagination.test_default_report_naming_convention) ... ok
+test_excel_8_sheets_autofilter_and_freeze_panes (test_reports_and_pagination.TestStage4ReportsAndPagination.test_excel_8_sheets_autofilter_and_freeze_panes) ... ok
+test_html_report_is_offline_interactive_and_printable (test_reports_and_pagination.TestStage4ReportsAndPagination.test_html_report_is_offline_interactive_and_printable) ... ok
+test_page_mapper_real_libreoffice_and_no_fabrication_fallback (test_reports_and_pagination.TestStage4ReportsAndPagination.test_page_mapper_real_libreoffice_and_no_fabrication_fallback) ...
+ok
+test_rule_manager_builtin_and_custom_lifecycle (test_rules.TestRules.test_rule_manager_builtin_and_custom_lifecycle) ... ok
+test_validator_rejects_invalid_profiles (test_rules.TestRules.test_validator_rejects_invalid_profiles) ... ok
+test_packaging_files_and_user_manual_exist_and_valid (test_stage5_release.TestStage5Release.test_packaging_files_and_user_manual_exist_and_valid) ... ok
+test_performance_100_files_batch_check (test_stage5_release.TestStage5Release.test_performance_100_files_batch_check)
+SRS 18.1：：批批量量检检查查支支持持连连续续导导入入 100 份份文文件件稳稳定定完完成成。。 ... [PERF] 100-file batch check: 3.179s (avg 0.0318s/doc)
+ok
+test_performance_30_page_single_doc_under_10s (test_stage5_release.TestStage5Release.test_performance_30_page_single_doc_under_10s)
+SRS 18.1：：30 页页以以内内普普通通文文档档，，单单文文件件检检查查时时间间目目标标小小于于 10 秒秒。。 ... [PERF] 30-page single doc check: 0.117s (384 issues)
+ok
+test_version_and_resource_root (test_stage5_release.TestStage5Release.test_version_and_resource_root) ... ok
+test_windows_icon_assets_valid (test_stage5_release.TestStage5Release.test_windows_icon_assets_valid) ... ok
+test_cyclic_based_on_does_not_hang (test_style_resolver.TestStyleResolver.test_cyclic_based_on_does_not_hang) ... ok
+test_multilevel_inheritance_and_precedence (test_style_resolver.TestStyleResolver.test_multilevel_inheritance_and_precedence) ... ok
+test_paragraph_alignment_inheritance_and_indent (test_style_resolver.TestStyleResolver.test_paragraph_alignment_inheritance_and_indent) ... ok
+test_theme_font_and_indeterminate_when_theme_missing (test_style_resolver.TestStyleResolver.test_theme_font_and_indeterminate_when_theme_missing) ... ok
+
+----------------------------------------------------------------------
+Ran 32 tests in 5.974s
+
+OK
+
+=== [3/4] 使用 PyInstaller 构建 Windows 独立程序 ===
+401 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.11
+402 INFO: Python: 3.12.9 (conda)
+427 INFO: Platform: Windows-10-10.0.19045-SP0
+427 INFO: Python environment: C:\ProgramData\miniconda3
+430 INFO: Removing temporary files and cleaning cache in C:\Users\Lvbey\AppData\Local\pyinstaller
+468 INFO: Module search paths (PYTHONPATH):
+['E:\\ai-fina\\auditdoc_guard_v1.0.0',
+ 'C:\\ProgramData\\miniconda3\\python312.zip',
+ 'C:\\ProgramData\\miniconda3\\DLLs',
+ 'C:\\ProgramData\\miniconda3\\Lib',
+ 'C:\\ProgramData\\miniconda3',
+ 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages',
+ 'C:\\ProgramData\\miniconda3\\Lib\\site-packages',
+ 'E:\\ai-fina\\auditdoc_guard_v1.0.0']
+1119 INFO: Appending 'datas' from .spec
+1121 INFO: checking Analysis
+1124 INFO: Building Analysis because Analysis-00.toc is non existent
+1124 INFO: Looking for Python shared library...
+1125 INFO: Using Python shared library: C:\ProgramData\miniconda3\python312.dll
+1125 INFO: Running Analysis Analysis-00.toc
+1127 INFO: Target bytecode optimization level: 0
+1127 INFO: Initializing module dependency graph...
+1130 INFO: Initializing module graph hook caches...
+1172 INFO: Analyzing modules for base_library.zip ...
+2761 INFO: Processing standard module hook 'hook-encodings.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+4006 INFO: Processing standard module hook 'hook-math.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+5341 INFO: Processing standard module hook 'hook-pickle.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+6539 INFO: Processing standard module hook 'hook-heapq.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+7184 INFO: Caching module dependency graph...
+7241 INFO: Analyzing E:\ai-fina\auditdoc_guard_v1.0.0\app\main.py
+7252 INFO: Processing standard module hook 'hook-PySide6.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+7497 INFO: Processing standard module hook 'hook-shiboken6.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+7718 INFO: Processing standard module hook 'hook-PySide6.QtNetwork.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+10512 INFO: Processing standard module hook 'hook-PySide6.QtCore.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+14556 INFO: Processing standard module hook 'hook-PySide6.QtWidgets.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+18721 INFO: Processing standard module hook 'hook-PySide6.QtGui.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+50089 INFO: Processing standard module hook 'hook-lxml.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+50737 INFO: Processing standard module hook 'hook-lxml.etree.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+51108 INFO: Processing standard module hook 'hook-sqlite3.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+51702 INFO: Processing standard module hook 'hook-openpyxl.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+52026 INFO: Processing standard module hook 'hook-xml.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+52055 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+52469 INFO: Processing standard module hook 'hook-PIL.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+52614 INFO: Processing standard module hook 'hook-PIL.Image.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+53528 INFO: Processing standard module hook 'hook-PIL.ImageFilter.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+54418 INFO: Processing standard module hook 'hook-jinja2.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+54440 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\pre_safe_impor
+t_module'
+54442 INFO: SetuptoolsInfo: initializing cached setuptools info...
+60866 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+61382 INFO: Processing standard module hook 'hook-_ctypes.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+62169 INFO: Analyzing hidden import 'lxml._elementpath'
+62190 INFO: Analyzing hidden import 'docx'
+62200 INFO: Processing standard module hook 'hook-docx.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+63227 INFO: Analyzing hidden import 'pypdf'
+64103 INFO: Processing standard module hook 'hook-xml.dom.domreg.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+64870 INFO: Processing standard module hook 'hook-cryptography.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+66817 INFO: hook-cryptography: cryptography uses dynamically-linked OpenSSL: 'C:\\ProgramData\\miniconda3\\Library\\bin\\libssl-3-x64.dll'
+66890 INFO: Processing standard module hook 'hook-Crypto.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+67468 INFO: Processing standard module hook 'hook-pycparser.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+67942 INFO: Processing standard module hook 'hook-setuptools.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+67991 INFO: Processing standard module hook 'hook-platform.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+67995 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module
+'
+68054 INFO: Processing standard module hook 'hook-sysconfig.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+68061 INFO: Processing pre-safe-import-module hook 'hook-jaraco.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+68062 INFO: Setuptools: 'jaraco' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.jaraco'!
+68074 INFO: Processing pre-safe-import-module hook 'hook-more_itertools.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\pre_safe_import_m
+odule'
+68075 INFO: Setuptools: 'more_itertools' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.more_itertools'!
+68400 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module
+'
+68534 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+68536 INFO: Processing pre-safe-import-module hook 'hook-importlib_resources.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\pre_safe_imp
+ort_module'
+68547 INFO: Processing pre-safe-import-module hook 'hook-backports.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module
+'
+68548 INFO: Setuptools: 'backports' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.backports'!
+68750 INFO: Processing pre-safe-import-module hook 'hook-importlib_metadata.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\pre_safe_impo
+rt_module'
+68751 INFO: Setuptools: 'importlib_metadata' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.importlib_metadata'!
+68781 INFO: Processing standard module hook 'hook-setuptools._vendor.importlib_metadata.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+68784 INFO: Processing pre-safe-import-module hook 'hook-zipp.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+68784 INFO: Setuptools: 'zipp' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.zipp'!
+69131 INFO: Processing pre-safe-import-module hook 'hook-tomli.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+69131 INFO: Setuptools: 'tomli' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.tomli'!
+69640 INFO: Processing standard module hook 'hook-pkg_resources.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+70223 INFO: Processing pre-safe-import-module hook 'hook-platformdirs.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\pre_safe_import_mod
+ule'
+70235 INFO: Processing standard module hook 'hook-platformdirs.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+70465 INFO: Processing pre-safe-import-module hook 'hook-wheel.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+70989 INFO: Processing standard module hook 'hook-webbrowser.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+71135 INFO: Processing standard module hook 'hook-difflib.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+75610 INFO: Processing standard module hook 'hook-pygments.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+77609 INFO: Processing standard module hook 'hook-chardet.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+84036 INFO: Processing module hooks (post-graph stage)...
+84037 WARNING: Hidden import "ascii__mypyc" not found!
+84038 WARNING: Hidden import "confusion__mypyc" not found!
+84041 WARNING: Hidden import "escape__mypyc" not found!
+84042 WARNING: Hidden import "magic__mypyc" not found!
+84042 WARNING: Hidden import "orchestrator__mypyc" not found!
+84043 WARNING: Hidden import "statistical__mypyc" not found!
+84044 WARNING: Hidden import "structural__mypyc" not found!
+84044 WARNING: Hidden import "utf1632__mypyc" not found!
+84045 WARNING: Hidden import "utf8__mypyc" not found!
+84045 WARNING: Hidden import "validity__mypyc" not found!
+84847 INFO: Processing standard module hook 'hook-charset_normalizer.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+85394 INFO: Processing standard module hook 'hook-lxml.isoschematron.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+86104 INFO: Processing standard module hook 'hook-PIL.SpiderImagePlugin.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+88987 WARNING: Hidden import "charset_normalizer.md__mypyc" not found!
+88987 INFO: Processing standard module hook 'hook-lxml.objectify.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+89006 INFO: Performing binary vs. data reclassification (229 entries)
+90210 INFO: Looking for ctypes DLLs
+90243 INFO: Analyzing run-time hooks ...
+90251 INFO: Including run-time hook 'pyi_rth_inspect.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\rthooks'
+90254 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\rthooks'
+90257 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\rthooks'
+90259 INFO: Including run-time hook 'pyi_rth_pkgres.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\rthooks'
+90264 INFO: Including run-time hook 'pyi_rth_setuptools.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\rthooks'
+90265 INFO: Including run-time hook 'pyi_rth_cryptography_openssl.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\_pyinstaller_hooks_contrib\\rthooks'
+90266 INFO: Including run-time hook 'pyi_rth_pyside6.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\rthooks'
+90268 INFO: Processing pre-find-module-path hook 'hook-_pyi_rth_utils.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks\\pre_find_module_pat
+h'
+90271 INFO: Processing standard module hook 'hook-_pyi_rth_utils.py' from 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PyInstaller\\hooks'
+90304 INFO: Creating base_library.zip...
+90329 INFO: Looking for dynamic libraries
+93177 INFO: Extra DLL search directories (AddDllDirectory): ['C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\shiboken6', 'C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\
+Python312\\site-packages\\numpy.libs']
+93177 INFO: Extra DLL search directories (PATH): ['C:\\Users\\Lvbey\\AppData\\Roaming\\Python\\Python312\\site-packages\\PySide6']
+95685 INFO: Warnings written to E:\ai-fina\auditdoc_guard_v1.0.0\build\auditdoc_guard\warn-auditdoc_guard.txt
+95851 INFO: Graph cross-reference written to E:\ai-fina\auditdoc_guard_v1.0.0\build\auditdoc_guard\xref-auditdoc_guard.html
+95916 INFO: checking PYZ
+95916 INFO: Building PYZ because PYZ-00.toc is non existent
+95917 INFO: Building PYZ (ZlibArchive) E:\ai-fina\auditdoc_guard_v1.0.0\build\auditdoc_guard\PYZ-00.pyz
+97096 INFO: Building PYZ (ZlibArchive) E:\ai-fina\auditdoc_guard_v1.0.0\build\auditdoc_guard\PYZ-00.pyz completed successfully.
+97138 INFO: checking PKG
+97138 INFO: Building PKG because PKG-00.toc is non existent
+97140 INFO: Building PKG (CArchive) AuditDocGuard.pkg
+97181 INFO: Building PKG (CArchive) AuditDocGuard.pkg completed successfully.
+97182 INFO: Bootloader C:\Users\Lvbey\AppData\Roaming\Python\Python312\site-packages\PyInstaller\bootloader\Windows-64bit-intel\runw.exe
+97183 INFO: checking EXE
+97185 INFO: Building EXE because EXE-00.toc is non existent
+97186 INFO: Building EXE from EXE-00.toc
+97187 INFO: Copying bootloader EXE to E:\ai-fina\auditdoc_guard_v1.0.0\build\auditdoc_guard\AuditDocGuard.exe
+97260 INFO: Copying icon to EXE
+97293 INFO: Copying version information to EXE
+97331 INFO: Copying 0 resources to EXE
+97331 INFO: Embedding manifest in EXE
+97366 INFO: Appending PKG archive to EXE
+97461 INFO: Fixing EXE headers
+97739 INFO: Building EXE from EXE-00.toc completed successfully.
+97745 INFO: checking COLLECT
+97745 INFO: Building COLLECT because COLLECT-00.toc is non existent
+97747 INFO: Building COLLECT COLLECT-00.toc
+98303 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+98313 INFO: Build complete! The results are available in: E:\ai-fina\auditdoc_guard_v1.0.0\dist
+
+=== [4/4] 尝试调用 Inno Setup 生成安装包 ===
+警告: 未检测到 Inno Setup (iscc)，已完成绿色免安装目录构建：dist\AuditDocGuard\AuditDocGuard.exe
+**********************
+Windows PowerShell 脚本结束
+结束时间: 20261230200014
+**********************

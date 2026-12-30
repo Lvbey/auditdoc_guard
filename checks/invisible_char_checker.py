@@ -63,6 +63,28 @@ def _build_context(text: str, start: int, end: int, token: str, window: int = 12
     return before, after, highlighted
 
 
+def _visible(s: str) -> str:
+    """把空白类字符转为可见占位符，避免上下文本身全是空格时无法辨认。"""
+    if not s:
+        return ""
+    return (
+        s.replace("\u00a0", "·")
+        .replace("\u3000", "【全角空格】")
+        .replace("\t", "→")
+        .replace(" ", "␣")
+    )
+
+
+def _build_locatable_snippet(f: InvisibleCharFinding) -> str:
+    """构造可直接在原文中查找的定位文本（字符偏移 + 前后文 + 段首预览）。"""
+    parts: List[str] = [f"字符位置：段内第 {f.char_offset + 1} 个字符"]
+    before = _visible(f.context_before)
+    after = _visible(f.context_after)
+    if before or after:
+        parts.append(f"前文：…{before} | 后文：{after}…")
+    return "\n".join(parts)
+
+
 class InvisibleCharChecker:
     """只读不可见字符扫描器。"""
 
@@ -72,10 +94,16 @@ class InvisibleCharChecker:
         check_tabs: bool = True,
         check_fullwidth_space: bool = True,
         context_window: int = 12,
+        check_listed_invisible: bool = True,
+        check_control_chars: bool = True,
+        check_special_whitespace: bool = True,
     ):
         self.check_consecutive_spaces = check_consecutive_spaces
         self.check_tabs = check_tabs
         self.check_fullwidth_space = check_fullwidth_space
+        self.check_listed_invisible = check_listed_invisible
+        self.check_control_chars = check_control_chars
+        self.check_special_whitespace = check_special_whitespace
         self.context_window = context_window
 
     def scan_paragraph(self, file_name: str, paragraph: ParsedParagraph) -> List[InvisibleCharFinding]:
@@ -92,6 +120,8 @@ class InvisibleCharChecker:
                 if cp == 0x0009 and not self.check_tabs:
                     continue
                 if cp == 0x3000 and not self.check_fullwidth_space:
+                    continue
+                if not self.check_listed_invisible:
                     continue
                 code_str = format_unicode_code(cp)
                 before, after, highlighted = _build_context(
@@ -115,6 +145,8 @@ class InvisibleCharChecker:
                 continue
 
             if cp in ABNORMAL_LINEBREAKS:
+                if not self.check_control_chars:
+                    continue
                 code_str = format_unicode_code(cp)
                 before, after, highlighted = _build_context(
                     text, idx, idx + 1, code_str, self.context_window
@@ -138,6 +170,8 @@ class InvisibleCharChecker:
 
             cat = unicodedata.category(ch)
             if cat == "Cc" and cp not in (0x000A, 0x000D, 0x000C):
+                if not self.check_control_chars:
+                    continue
                 code_str = format_unicode_code(cp)
                 before, after, highlighted = _build_context(
                     text, idx, idx + 1, code_str, self.context_window
@@ -160,6 +194,8 @@ class InvisibleCharChecker:
                 continue
 
             if cat == "Zs" and cp != 0x0020:
+                if not self.check_special_whitespace:
+                    continue
                 code_str = format_unicode_code(cp)
                 uni_name = unicodedata.name(ch, "特殊Unicode空白字符")
                 before, after, highlighted = _build_context(
@@ -220,6 +256,9 @@ class InvisibleCharChecker:
             check_consecutive_spaces=bool(inv_cfg.get("check_consecutive_spaces", True)),
             check_tabs=bool(inv_cfg.get("check_tabs", True)),
             check_fullwidth_space=bool(inv_cfg.get("check_fullwidth_space", True)),
+            check_listed_invisible=bool(inv_cfg.get("check_listed_invisible", True)),
+            check_control_chars=bool(inv_cfg.get("check_control_chars", True)),
+            check_special_whitespace=bool(inv_cfg.get("check_special_whitespace", True)),
             context_window=self.context_window,
         )
         findings = scanner.scan_document(doc)
@@ -241,7 +280,7 @@ class InvisibleCharChecker:
                     severity=sev,
                     rule_id=f"INV-{f.unicode_code}",
                     suggestion=f.suggestion,
-                    text_snippet=f.highlighted_context,
+                    text_snippet=_build_locatable_snippet(f),
                 )
             )
         passed = 1 if not issues else 0

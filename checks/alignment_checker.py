@@ -16,6 +16,7 @@ from core.models import (
     ParsedDocument,
     ResolutionStatus,
     Severity,
+    build_paragraph_snippet,
 )
 
 ALIGN_CN = {
@@ -51,7 +52,7 @@ class AlignmentChecker:
             if para.role == ParagraphRole.EMPTY:
                 continue
 
-            snippet = para.text.strip()[:40]
+            snippet = build_paragraph_snippet(para)
 
             if para.role == ParagraphRole.UNKNOWN:
                 issues.append(

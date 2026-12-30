@@ -88,11 +88,14 @@ class RuleManager:
     def copy_profile(
         self, source_id_or_path: str | Path, new_profile_id: str, new_name: str
     ) -> Path:
-        """复制已有规范为新的自定义规范。"""
+        """复制已有规范为新的自定义规范（自动补齐 check_items 节，便于按子项编辑）。"""
+        from rules.check_items import apply_enabled_map_to_config, extract_enabled_map
+
         cfg = copy.deepcopy(self.load_profile(source_id_or_path))
         cfg.setdefault("profile", {})
         cfg["profile"]["name"] = new_name
         cfg["profile"]["is_reference_template"] = False
+        apply_enabled_map_to_config(cfg, extract_enabled_map(cfg))
         return self.save_custom_profile(new_profile_id, cfg)
 
     def delete_custom_profile(self, profile_id: str) -> None:

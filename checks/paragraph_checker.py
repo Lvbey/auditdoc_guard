@@ -20,6 +20,7 @@ from core.models import (
     ParsedParagraph,
     ResolutionStatus,
     Severity,
+    build_paragraph_snippet,
 )
 
 
@@ -56,7 +57,7 @@ class ParagraphChecker:
             if not isinstance(role_cfg, dict):
                 continue
 
-            snippet = para.text.strip()[:40]
+            snippet = build_paragraph_snippet(para)
             fmt = para.effective_format
             prefix = f"PARA-{para.role.value.upper()}"
 

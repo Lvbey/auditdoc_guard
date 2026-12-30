@@ -102,14 +102,30 @@ class ResultsPage(QWidget):
 
         splitter = QSplitter(Qt.Orientation.Vertical)
 
-        self.table = QTableWidget(0, 10)
+        self.table = QTableWidget(0, 11)
         self.table.setHorizontalHeaderLabels(
-            ["序号", "文件名", "页码", "位置", "检查项目", "实际值", "期望值", "严重程度", "规则编号", "处理建议"]
+            [
+                "序号",
+                "文件名",
+                "页码",
+                "位置",
+                "检查项目",
+                "对应文本",
+                "实际值",
+                "期望值",
+                "严重程度",
+                "规则编号",
+                "处理建议",
+            ]
         )
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setColumnWidth(0, 52)
+        self.table.setColumnWidth(2, 56)
+        self.table.setColumnWidth(3, 150)
+        self.table.setColumnWidth(5, 220)
         self.table.itemSelectionChanged.connect(self._on_row_selected)
 
         self.detail_box = QTextEdit()
@@ -181,12 +197,14 @@ class ResultsPage(QWidget):
         self.table.setRowCount(len(self._filtered_issues))
         for row_idx, iss in enumerate(self._filtered_issues):
             fg_hex, bg_hex = SEVERITY_COLORS.get(iss.severity, ("#1E293B", "#FFFFFF"))
+            snippet_display = (iss.text_snippet or "—").replace("\n", "  ")
             vals = [
                 str(iss.issue_id),
                 iss.file_name,
                 str(iss.page_number) if iss.page_number is not None else "—",
                 iss.location.format_position(),
                 iss.check_item,
+                snippet_display,
                 iss.actual_value,
                 iss.expected_value,
                 iss.severity.value,
@@ -195,7 +213,9 @@ class ResultsPage(QWidget):
             ]
             for col_idx, val in enumerate(vals):
                 item = QTableWidgetItem(val)
-                if col_idx == 7:
+                if col_idx == 5 and iss.text_snippet:
+                    item.setToolTip(iss.text_snippet)
+                if col_idx == 8:
                     item.setForeground(QBrush(QColor(fg_hex)))
                     item.setBackground(QBrush(QColor(bg_hex)))
                 self.table.setItem(row_idx, col_idx, item)
@@ -216,6 +236,7 @@ class ResultsPage(QWidget):
             f"【#{iss.issue_id} {iss.severity.value} · {iss.category.value}】{iss.check_item}（{iss.rule_id}）\n"
             f"所属文件：{iss.file_name} | 页码：{page_str}\n"
             f"精确定位：{loc.format_position()}\n"
+            f"📍 如何找到：{loc.locate_hint()}\n"
             f"{risk_line}"
             f"实际值：{iss.actual_value}  |  期望值：{iss.expected_value}\n"
             f"对应文本：{iss.text_snippet or '（无文本片段）'}\n"

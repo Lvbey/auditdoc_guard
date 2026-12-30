@@ -62,6 +62,39 @@ class TestInvisibleCharCheckerAndCLI(unittest.TestCase):
         ]
         self.assertTrue(any("[U+200B]" in f.highlighted_context for f in zwsp_body))
 
+    def test_check_issue_snippet_has_locatable_info(self):
+        """统一 CheckIssue 的 text_snippet 应包含字符偏移与前后文，便于定位连续空格。"""
+        doc = self.parser.parse(SAMPLES_DIR / "sample_invisible_chars.docx")
+        issues, _ = self.checker.check(doc, {})
+        space_issues = [
+            i for i in issues if i.rule_id == "INV-U+0020×3"
+        ]
+        self.assertTrue(space_issues, "连续空格应产生 CheckIssue")
+        for iss in space_issues:
+            self.assertIn("字符位置：段内第", iss.text_snippet)
+            self.assertTrue(
+                "前文：" in iss.text_snippet or "后文：" in iss.text_snippet,
+                f"snippet 缺少前后文：{iss.text_snippet}",
+            )
+
+    def test_locate_hint_by_area(self):
+        """locate_hint 应按区域给出可操作的 Word 定位指引。"""
+        from core.models import LocationRef
+
+        body_loc = LocationRef(area=ContentArea.BODY, paragraph_index=2)
+        self.assertIn("正文第 2 个段落", body_loc.locate_hint())
+        self.assertIn("Ctrl+H", body_loc.locate_hint())
+
+        tbl_loc = LocationRef(
+            area=ContentArea.TABLE, table_index=1, row_index=2, col_index=3
+        )
+        self.assertIn("第 1 个表格", tbl_loc.locate_hint())
+        self.assertIn("第 2 行第 3 列", tbl_loc.locate_hint())
+
+        hdr_loc = LocationRef(area=ContentArea.HEADER, part_name="word/header1.xml")
+        self.assertIn("页眉", hdr_loc.locate_hint())
+        self.assertIn("header1.xml", hdr_loc.locate_hint())
+
     def test_cli_inspect_single_and_batch_json(self):
         buf = io.StringIO()
         with redirect_stdout(buf):

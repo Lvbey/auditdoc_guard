@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFileDialog,
     QFrame,
-    QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -27,23 +26,44 @@ from PySide6.QtWidgets import (
 from core.check_engine import CheckEngine, CheckOptions
 from core.document_parser import DocumentValidationError, validate_docx_file
 from core.models import DocumentCheckResult
+from rules.check_catalog import merge_checks_with_config
 from rules.rule_manager import RuleManager
+from ui.widgets.check_group_view import CheckGroupView
 from ui.widgets.drop_zone import FileDropZone
 from ui.widgets.worker import BatchCheckWorker
+
+
+class _SafeComboBox(QComboBox):
+    """禁用鼠标滚轮误触切换规范的下拉框。"""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def wheelEvent(self, event) -> None:
+        event.ignore()
 
 
 class CheckPage(QWidget):
     """文档导入、规范选择与批量检查执行页。"""
 
     check_finished = Signal(list)  # list[DocumentCheckResult]
+    go_to_rules = Signal()         # 用户点击「去组装检查项」时请求切换到规范页
 
-    def __init__(self, engine: CheckEngine, rule_manager: RuleManager, parent=None) -> None:
+    def __init__(
+        self,
+        engine: CheckEngine,
+        rule_manager: RuleManager,
+        settings=None,
+        parent=None,
+    ) -> None:
         super().__init__(parent)
         self.engine = engine
         self.rule_manager = rule_manager
+        self.settings = settings  # AppSettings 或 None；用于读写默认规范
         self._selected_files: List[Path] = []
         self._worker: Optional[BatchCheckWorker] = None
-        self._profile_id_map: Dict[str, str] = {}
+        self._current_checks: Dict[str, Dict[str, Any]] = {}
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 20, 24, 20)
@@ -89,36 +109,25 @@ class CheckPage(QWidget):
 
         prof_row = QHBoxLayout()
         prof_row.addWidget(QLabel("检查规范："))
-        self.profile_combo = QComboBox()
+        self.profile_combo = _SafeComboBox()
         self.profile_combo.setMinimumWidth(280)
         prof_row.addWidget(self.profile_combo)
+        self.chk_remember_profile = QCheckBox("记住为默认规范")
+        self.chk_remember_profile.setToolTip(
+            "勾选后切换规范会自动写入软件设置，下次启动沿用；取消勾选则保持设置中的默认规范不变。"
+        )
+        if self.settings is not None:
+            self.chk_remember_profile.setChecked(bool(getattr(self.settings, "remember_last_profile", True)))
+        prof_row.addWidget(self.chk_remember_profile)
         prof_row.addStretch()
         cfg_layout.addLayout(prof_row)
+        self.profile_combo.currentIndexChanged.connect(self._on_profile_changed)
+        self.chk_remember_profile.toggled.connect(self._on_remember_toggled)
 
-        chk_grid = QGridLayout()
-        self.chk_font = QCheckBox("字体与字号")
-        self.chk_align = QCheckBox("段落对齐")
-        self.chk_para = QCheckBox("段落排版（缩进/间距）")
-        self.chk_table = QCheckBox("表格结构与格式")
-        self.chk_amount = QCheckBox("金额列专项检查")
-        self.chk_invisible = QCheckBox("不可见字符扫描")
-        self.chk_page = QCheckBox("页面格式与分节")
-        self.chk_hidden = QCheckBox("文档隐藏信息")
-        for idx, cb in enumerate(
-            [
-                self.chk_font,
-                self.chk_align,
-                self.chk_para,
-                self.chk_table,
-                self.chk_amount,
-                self.chk_invisible,
-                self.chk_page,
-                self.chk_hidden,
-            ]
-        ):
-            cb.setChecked(True)
-            chk_grid.addWidget(cb, idx // 4, idx % 4)
-        cfg_layout.addLayout(chk_grid)
+        # 当前规范组装的检查项（按组只读展示，组装在「检查规范」页完成）
+        self.group_view = CheckGroupView()
+        self.group_view.link_to_rules.connect(self.go_to_rules.emit)
+        cfg_layout.addWidget(self.group_view)
         layout.addWidget(cfg_card)
 
         # 4. 进度条与执行控制（SRS 4.3）
@@ -143,14 +152,72 @@ class CheckPage(QWidget):
 
         self.refresh_profiles()
 
-    def refresh_profiles(self) -> None:
+    def refresh_profiles(self, preferred_profile_id: str = "") -> None:
+        """刷新规范下拉框。
+
+        选中优先级：显式指定（刚保存/复制的规范）> 软件设置中的默认规范 > 当前选中 > 第一项。
+        """
+        current_id = self.profile_combo.currentData()
+        settings_default = str(getattr(self.settings, "default_profile", "") or "") if self.settings else ""
+        target_id = preferred_profile_id or settings_default or (str(current_id) if current_id else "")
+
+        self.profile_combo.blockSignals(True)
         self.profile_combo.clear()
-        self._profile_id_map.clear()
-        for item in self.rule_manager.list_profiles():
+        target_index = 0
+        for idx, item in enumerate(self.rule_manager.list_profiles()):
             tag = " [参考模板]" if item["is_reference_template"] else " [自定义]"
             label = f"{item['name']}{tag}"
-            self.profile_combo.addItem(label)
-            self._profile_id_map[label] = item["id"]
+            self.profile_combo.addItem(label, item["id"])
+            if target_id and item["id"] == target_id:
+                target_index = idx
+        if self.profile_combo.count() > 0:
+            self.profile_combo.setCurrentIndex(target_index)
+        self.profile_combo.blockSignals(False)
+        self._on_profile_changed()
+
+    def _persist_default_profile(self, profile_id: str) -> None:
+        if self.settings is None or not profile_id:
+            return
+        try:
+            self.settings.default_profile = profile_id
+            self.settings.save()
+        except Exception:
+            pass
+
+    def _on_remember_toggled(self, checked: bool) -> None:
+        if self.settings is None:
+            return
+        self.settings.remember_last_profile = checked
+        if checked:
+            # 开启记住时立即把当前规范写入默认
+            self._persist_default_profile(str(self.profile_combo.currentData() or ""))
+        else:
+            try:
+                self.settings.save()
+            except Exception:
+                pass
+
+    def _on_profile_changed(self) -> None:
+        profile_id = str(self.profile_combo.currentData() or "")
+        # 规范切换：刷新「已组装检查项」只读分组展示
+        if not profile_id:
+            cfg = {}
+        else:
+            try:
+                cfg = self.rule_manager.load_profile(profile_id)
+            except Exception:
+                cfg = {}
+        self._current_checks = merge_checks_with_config(cfg)
+        self.group_view.set_config(cfg)
+        # 记住为默认规范
+        if (
+            profile_id
+            and self.settings is not None
+            and self.chk_remember_profile.isChecked()
+            and getattr(self.settings, "remember_last_profile", True)
+        ):
+            if self.settings.default_profile != profile_id:
+                self._persist_default_profile(profile_id)
 
     def _on_pick_files(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(
@@ -199,20 +266,15 @@ class CheckPage(QWidget):
             QMessageBox.warning(self, "提示", "请先导入至少一个 .docx 文档。")
             return
 
-        label = self.profile_combo.currentText()
-        profile_id = self._profile_id_map.get(label, "audit_report_reference")
+        profile_id = str(self.profile_combo.currentData() or "audit_report_reference")
         profile_cfg = self.rule_manager.load_profile(profile_id)
 
-        opts = CheckOptions(
-            check_font=self.chk_font.isChecked(),
-            check_alignment=self.chk_align.isChecked(),
-            check_paragraph=self.chk_para.isChecked(),
-            check_table=self.chk_table.isChecked(),
-            check_amount=self.chk_amount.isChecked(),
-            check_invisible_chars=self.chk_invisible.isChecked(),
-            check_page=self.chk_page.isChecked(),
-            check_hidden_info=self.chk_hidden.isChecked(),
-        )
+        # 本次任务的检查项 = 规范中组装启用的项；全部启用时走原有模块级快速路径
+        enabled_items = {iid: bool(st.get("enabled")) for iid, st in self._current_checks.items()}
+        if not enabled_items or all(enabled_items.values()):
+            enabled_items = None
+
+        opts = CheckOptions(enabled_items=enabled_items)
 
         self.btn_start.setEnabled(False)
         self.btn_cancel.setEnabled(True)

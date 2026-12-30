@@ -91,6 +91,28 @@ table:
     decimal_places: 2
     check_decimal_consistency: true
     require_thousand_separator: true
+    suspected_column_policy: needs_confirmation
+    header_keywords:
+      - 金额
+      - 合计
+      - 余额
+      - 费用
+      - 原值
+      - 净值
+      - 收入
+      - 支出
+      - 成本
+      - 税额
+      - 利润
+      - 价款
+      - 款项
+      - 审定
+      - 账面
+      - 差异
+      - 万元
+      - 元）
+      - (元)
+    exclude_keywords: []
 
 page:
   paper_size: A4

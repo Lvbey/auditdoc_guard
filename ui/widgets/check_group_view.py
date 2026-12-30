@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from rules.check_catalog import CHECK_GROUPS, GROUP_LABEL, checks_summary, merge_checks_with_config
+from rules.check_catalog import CHECK_GROUPS, checks_summary, merge_checks_with_config
 
 
 class _Pill(QLabel):
@@ -52,18 +52,26 @@ class _GroupRow(QWidget):
         name.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(name, 0)
 
-        # 用垂直布局承载多行，每行一个 QHBoxLayout
+        # 标签按近似宽度换行，避免窄窗口下溢出
         vbox = QVBoxLayout()
         vbox.setContentsMargins(0, 0, 0, 0)
         vbox.setSpacing(6)
         row: Optional[QHBoxLayout] = None
-        for idx, (label, value) in enumerate(entries):
-            if idx % self.WRAP_LIMIT == 0:
+        used = 0
+        budget = 620  # 右侧可用宽度（px，按常见 1220 窗口估算）
+        for label, value in entries:
+            pill = _Pill(label, value)
+            approx = 14 * len(pill.text()) + 24
+            if row is None or used + approx > budget:
+                if row is not None:
+                    row.addStretch()
                 row = QHBoxLayout()
                 row.setContentsMargins(0, 0, 0, 0)
                 row.setSpacing(6)
                 vbox.addLayout(row)
-            row.addWidget(_Pill(label, value))
+                used = 0
+            row.addWidget(pill)
+            used += approx + 6
         if row is not None:
             row.addStretch()
         layout.addLayout(vbox, 1)

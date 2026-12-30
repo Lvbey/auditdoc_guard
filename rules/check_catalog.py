@@ -12,9 +12,8 @@
 
 from __future__ import annotations
 
-import copy
-from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 # ── 分组（顺序即 UI 展示顺序）──
 GROUP_FONT = "font"
@@ -313,6 +312,20 @@ def _build_catalog() -> List[CatalogItem]:
                 )
             )
 
+    # 括号混用包裹检测（全文级，不区分角色；默认关闭，需在规范中显式启用）
+    items.append(
+        CatalogItem(
+            item_id="bracket.mixed_pair",
+            group=GROUP_PARAGRAPH,
+            label="中英文括号混用包裹",
+            value_kind=VK_FLAG,
+            rule_patterns=("BRK-MIXED-PAIR",),
+            path=("bracket_check", "check_mixed_brackets"),
+            default_value=False,
+            description="检测左右括号语言类型不一致的情况，如「（2024 年度)」「(见附注）」。",
+        )
+    )
+
     # ── 表格单元格：字体 + 对齐 ──
     for col, col_label in _TABLE_COLS:
         if col == "amount":
@@ -351,6 +364,32 @@ def _build_catalog() -> List[CatalogItem]:
                 choices=tuple(ALIGN_CHOICES),
             )
         )
+
+    # ── 表格单元格内容空格（全文表格级；默认关闭，需在规范中显式启用）──
+    items.extend(
+        [
+            CatalogItem(
+                item_id="table.cell_whitespace.number",
+                group=GROUP_TABLE,
+                label="数字内容空格",
+                value_kind=VK_FLAG,
+                rule_patterns=("TBL-WS-NUMBER",),
+                path=("table", "cell_whitespace", "check_number"),
+                default_value=False,
+                description="检测表格单元格中数字内容左右或中间是否有多余空格，如「 1,234.56」「1 234.56」。",
+            ),
+            CatalogItem(
+                item_id="table.cell_whitespace.text",
+                group=GROUP_TABLE,
+                label="文字内容空格",
+                value_kind=VK_FLAG,
+                rule_patterns=("TBL-WS-TEXT",),
+                path=("table", "cell_whitespace", "check_text"),
+                default_value=False,
+                description="检测表格单元格中文字内容左右或中间是否有多余空格，如「 主营业务收入」「应收 账款」。",
+            ),
+        ]
+    )
 
     # ── 金额列专项 ──
     for prop, prop_label, suffix, kind in _FONT_PROPS:
@@ -620,6 +659,8 @@ for _role, _ in _PARA_ROLES:
         ]
     )
 LEGACY_TO_CATALOG.setdefault("align_paragraph", []).append("align.unknown_role")
+# 括号混用检测挂在 paragraph 模块下，与段落对齐项同组迁移（旧规范默认视为未启用）
+LEGACY_TO_CATALOG.setdefault("align_paragraph", []).append("bracket.mixed_pair")
 LEGACY_TO_CATALOG.setdefault("font_digit", []).append("body.font.digit_font")
 for _col, _ in _TABLE_COLS:
     if _col == "amount":
@@ -632,6 +673,10 @@ for _col, _ in _TABLE_COLS:
     LEGACY_TO_CATALOG.setdefault("font_underline", []).append(f"table.{_col}.font.underline")
     LEGACY_TO_CATALOG.setdefault("font_strike", []).append(f"table.{_col}.font.strike")
     LEGACY_TO_CATALOG.setdefault("table_align", []).append(f"table.{_col}.alignment")
+# 单元格内容空格检测挂在 table 模块下，与表格对齐项同组迁移（旧规范默认视为未启用）
+LEGACY_TO_CATALOG.setdefault("table_align", []).extend(
+    ["table.cell_whitespace.number", "table.cell_whitespace.text"]
+)
 LEGACY_TO_CATALOG.setdefault("font_east_asia", []).append("table.amount.font.east_asia")
 LEGACY_TO_CATALOG.setdefault("font_latin", []).append("table.amount.font.latin")
 LEGACY_TO_CATALOG.setdefault("font_size", []).append("table.amount.font.size_pt")

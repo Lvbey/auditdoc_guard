@@ -160,17 +160,25 @@ class TestUIAndAmountConfigFixes(unittest.TestCase):
     def test_ui_source_has_wheel_guard_chinese_labels_and_text_column(self) -> None:
         """静态校验 UI 源码中的滚轮防护、对应文本列与规范同步逻辑。"""
         rules_src = (PROJECT_ROOT / "ui" / "pages" / "rules_page.py").read_text(encoding="utf-8")
+        assembler_src = (PROJECT_ROOT / "ui" / "widgets" / "check_assembler.py").read_text(encoding="utf-8")
         results_src = (PROJECT_ROOT / "ui" / "pages" / "results_page.py").read_text(encoding="utf-8")
         check_src = (PROJECT_ROOT / "ui" / "pages" / "check_page.py").read_text(encoding="utf-8")
 
-        for src in (rules_src, results_src, check_src):
+        for src in (rules_src, assembler_src, results_src, check_src):
             ast.parse(src)
 
-        self.assertIn("class NoWheelComboBox", rules_src)
-        self.assertIn("class NoWheelDoubleSpinBox", rules_src)
-        self.assertIn("event.ignore()", rules_src)
-        self.assertIn("疑似金额列处理策略", rules_src)
-        self.assertIn("金额列表头关键词", rules_src)
+        # 规范页已精简为纯组装区：滚轮防护与中文标签位于组装器与目录
+        self.assertIn("class _NoWheelCombo", assembler_src)
+        self.assertIn("event.ignore()", assembler_src)
+        catalog_src = (PROJECT_ROOT / "rules" / "check_catalog.py").read_text(encoding="utf-8")
+        self.assertIn("疑似金额列识别策略", catalog_src)
+        self.assertIn("金额列表头关键词", catalog_src)
+        # 关键词项为纯文本框，不是字体下拉
+        self.assertIn("path_is_keywords(item.path)", assembler_src)
+        self.assertIn("QLineEdit()", assembler_src)
+        # 规范页不再有一～五快捷表单
+        self.assertNotIn("apply_form_dict_to_rule_config", rules_src)
+        self.assertIn("CheckAssembler", rules_src)
 
         self.assertIn('"对应文本"', results_src)
         self.assertIn("QTableWidget(0, 11)", results_src)

@@ -108,6 +108,16 @@ class RuleValidator:
                         ):
                             errors.append(f"table.amount.{kw_field} 必须为字符串列表。")
 
+                ws_cfg = table_cfg.get("cell_whitespace")
+                if ws_cfg is not None:
+                    if not isinstance(ws_cfg, dict):
+                        errors.append("table.cell_whitespace 必须为映射对象。")
+                    else:
+                        for bkey in ("check_number", "check_text"):
+                            bval = ws_cfg.get(bkey)
+                            if bval is not None and not isinstance(bval, bool):
+                                errors.append(f"table.cell_whitespace.{bkey} 必须为布尔值（true/false）。")
+
         # 4. 校验页面设置规则
         page_cfg = config.get("page")
         if page_cfg is not None:

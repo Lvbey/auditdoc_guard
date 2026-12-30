@@ -25,8 +25,6 @@ from rules.check_catalog import (
     filter_issues_by_checks,
     format_item_value,
     merge_checks_with_config,
-    read_checks,
-    sync_checks_from_config,
     write_checks,
 )
 

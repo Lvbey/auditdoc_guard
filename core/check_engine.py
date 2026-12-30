@@ -16,11 +16,13 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from checks.alignment_checker import AlignmentChecker
 from checks.amount_checker import AmountChecker
+from checks.bracket_checker import BracketChecker
 from checks.font_checker import FontChecker
 from checks.hidden_info_checker import HiddenInfoChecker
 from checks.invisible_char_checker import InvisibleCharChecker
 from checks.page_checker import PageChecker
 from checks.paragraph_checker import ParagraphChecker
+from checks.table_cell_whitespace_checker import TableCellWhitespaceChecker
 from checks.table_checker import TableChecker
 from core.document_classifier import DocumentClassifier
 from core.document_parser import DocumentParser, DocumentValidationError
@@ -93,7 +95,9 @@ class CheckEngine:
         self.alignment_checker = AlignmentChecker()
         self.paragraph_checker = ParagraphChecker()
         self.table_checker = TableChecker()
+        self.cell_whitespace_checker = TableCellWhitespaceChecker()
         self.amount_checker = AmountChecker()
+        self.bracket_checker = BracketChecker()
         self.invisible_char_checker = InvisibleCharChecker()
         self.page_checker = PageChecker()
         self.hidden_info_checker = HiddenInfoChecker()
@@ -157,7 +161,9 @@ class CheckEngine:
             ("alignment", self.alignment_checker),
             ("paragraph", self.paragraph_checker),
             ("table", self.table_checker),
+            ("table", self.cell_whitespace_checker),  # 单元格数字 / 文字空格归入表格类
             ("amount", self.amount_checker),
+            ("paragraph", self.bracket_checker),  # 括号混用归入段落排版类
             ("invisible_chars", self.invisible_char_checker),
             ("page", self.page_checker),
             ("hidden_info", self.hidden_info_checker),

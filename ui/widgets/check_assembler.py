@@ -17,8 +17,10 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QPointF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPalette, QPolygonF
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
@@ -183,6 +185,40 @@ class _ItemEditor(QWidget):
                 w.setEnabled(on)
 
 
+class _FoldArrow(QAbstractButton):
+    """分组折叠箭头按钮：用 QPainter 自绘三角形，不依赖字体字形（避免 ▾/▸ 显示为方块或空白）。"""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setCheckable(True)
+        self.setChecked(True)
+        self.setFixedSize(22, 22)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip("折叠 / 展开本组")
+        self.toggled.connect(self.update)
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        # 悬停时画一个淡色圆底，提示可点击
+        if self.underMouse() or self.isChecked():
+            bg = QColor(15, 23, 42, 18 if self.underMouse() else 8)
+            p.setBrush(bg)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.drawEllipse(self.rect().adjusted(1, 1, -1, -1))
+        color = self.palette().color(QPalette.ColorRole.WindowText)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(color)
+        p.save()
+        p.translate(self.rect().center())
+        # 展开（checked）朝下；折叠（unchecked）朝右
+        p.rotate(0 if self.isChecked() else -90)
+        tri = QPolygonF([QPointF(-5, -2.5), QPointF(5, -2.5), QPointF(0, 3.5)])
+        p.drawPolygon(tri)
+        p.restore()
+        p.end()
+
+
 class _GroupBlock(QWidget):
     """一个分组的折叠区块：标题行（分组名 + 全选/全不选 + 已选计数）+ 若干项行。"""
 
@@ -201,11 +237,8 @@ class _GroupBlock(QWidget):
         lay.setSpacing(4)
 
         head = QHBoxLayout()
-        self.btn_fold = QPushButton("▾")
-        self.btn_fold.setFixedWidth(22)
-        self.btn_fold.setCheckable(True)
-        self.btn_fold.setChecked(True)
-        self.btn_fold.clicked.connect(self._on_fold)
+        self.btn_fold = _FoldArrow()
+        self.btn_fold.toggled.connect(self._on_fold)
         head.addWidget(self.btn_fold)
         name = QLabel(group_label)
         name.setStyleSheet("font-weight: 700; color: #0F172A;")
@@ -246,7 +279,6 @@ class _GroupBlock(QWidget):
 
     def _on_fold(self, checked: bool) -> None:
         self._body.setVisible(checked)
-        self.btn_fold.setText("▾" if checked else "▸")
 
     def _on_toggle_all(self, checked: bool) -> None:
         self.toggle_all.emit(self.group_id, checked)
@@ -302,7 +334,6 @@ class _GroupBlock(QWidget):
         if kw and matched:
             self._body.setVisible(True)
             self.btn_fold.setChecked(True)
-            self.btn_fold.setText("▾")
         return matched
 
 

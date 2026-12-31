@@ -72,6 +72,9 @@ class SettingsPage(QWidget):
         form.addRow("默认检查规范：", remember_row)
         form.addRow("历史数据库路径：", QLabel(self.settings.db_path))
         form.addRow("自定义规范目录：", QLabel(self.settings.custom_profiles_dir))
+        from rules.plugins import get_plugins_dir
+
+        form.addRow("检查插件目录：", QLabel(str(get_plugins_dir()) + "（放入 .py 或 .rules.yaml，重启生效）"))
 
         btn_save = QPushButton("保存设置")
         btn_save.setProperty("primary", True)

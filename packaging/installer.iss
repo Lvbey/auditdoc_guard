@@ -38,6 +38,7 @@ Name: "desktopicon"; Description: "创建桌面快捷方式 (&D)"; GroupDescript
 [Files]
 Source: "..\dist\AuditDocGuard\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\docs\USER_MANUAL.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "..\docs\PLUGIN_GUIDE.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\LIMITATIONS.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

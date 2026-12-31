@@ -17,11 +17,13 @@ from typing import Any, Dict, List, Optional, Sequence
 from checks.alignment_checker import AlignmentChecker
 from checks.amount_checker import AmountChecker
 from checks.bracket_checker import BracketChecker
+from checks.body_number_checker import BodyNumberChecker
 from checks.font_checker import FontChecker
 from checks.hidden_info_checker import HiddenInfoChecker
 from checks.invisible_char_checker import InvisibleCharChecker
 from checks.page_checker import PageChecker
 from checks.paragraph_checker import ParagraphChecker
+from checks.plugin_rule_checker import PluginRuleChecker
 from checks.table_cell_whitespace_checker import TableCellWhitespaceChecker
 from checks.table_checker import TableChecker
 from core.document_classifier import DocumentClassifier
@@ -29,16 +31,47 @@ from core.document_parser import DocumentParser, DocumentValidationError
 from core.models import (
     CheckIssue,
     CheckStatistics,
+    ContentArea,
     DocumentCheckResult,
+    IssueCategory,
+    LocationRef,
     ParsedDocument,
     Severity,
 )
+from rules.check_catalog import register_plugin_items
 from rules.check_items import (
     ITEMS_BY_MODULE,
     filter_issues_by_enabled,
     module_enabled,
 )
+from rules.plugins import LoadedPlugin, load_plugins
 from rules.rule_manager import RuleManager
+
+
+class _PluginAdapter:
+    """把 Python 插件的 check(doc, config) 适配为引擎检查器。"""
+
+    def __init__(self, plugin: LoadedPlugin) -> None:
+        self._plugin = plugin
+
+    def check(self, doc: ParsedDocument, config: Dict[str, Any]):
+        try:
+            return self._plugin.check(doc, config)  # type: ignore[misc]
+        except Exception as exc:  # noqa: BLE001 — 插件异常不能拖垮整次检查
+            issue = CheckIssue(
+                issue_id=0,
+                file_name=doc.file_name,
+                location=doc.paragraphs[0].location if doc.paragraphs else LocationRef(area=ContentArea.BODY),
+                category=IssueCategory.PARAGRAPH,
+                check_item=f"插件「{self._plugin.name}」执行出错",
+                actual_value=str(exc)[:200],
+                expected_value="插件正常执行",
+                severity=Severity.WARNING,
+                rule_id="PLUGIN-ERROR",
+                suggestion=f"请检查插件文件 {self._plugin.source.name}，或暂时移出插件目录。",
+                text_snippet="",
+            )
+            return [issue], 0
 
 
 # 8 大模块开关字段名 ↔ 注册表模块 ID
@@ -98,9 +131,17 @@ class CheckEngine:
         self.cell_whitespace_checker = TableCellWhitespaceChecker()
         self.amount_checker = AmountChecker()
         self.bracket_checker = BracketChecker()
+        self.body_number_checker = BodyNumberChecker()
         self.invisible_char_checker = InvisibleCharChecker()
         self.page_checker = PageChecker()
         self.hidden_info_checker = HiddenInfoChecker()
+
+        # 插件扩展（Python 插件 + 声明式规则）；加载失败不影响内置检查
+        self.plugins, self.plugin_errors = load_plugins()
+        _rejected = register_plugin_items([it for p in self.plugins for it in p.items])
+        if _rejected:
+            self.plugin_errors.append(f"以下插件目录项与内置/其他插件冲突，已忽略：{', '.join(_rejected)}")
+        self.plugin_rule_checker = PluginRuleChecker(self.plugins)
 
     def check_file(
         self,
@@ -164,6 +205,7 @@ class CheckEngine:
             ("table", self.cell_whitespace_checker),  # 单元格数字 / 文字空格归入表格类
             ("amount", self.amount_checker),
             ("paragraph", self.bracket_checker),  # 括号混用归入段落排版类
+            ("paragraph", self.body_number_checker),  # 正文千分位数字归入段落排版类
             ("invisible_chars", self.invisible_char_checker),
             ("page", self.page_checker),
             ("hidden_info", self.hidden_info_checker),
@@ -179,6 +221,23 @@ class CheckEngine:
                     skipped_count += removed
             all_issues.extend(issues)
             total_passed += passed
+
+        # 插件检查器不受内置模块开关控制：规则引擎 / Python 插件各自按目录项启用状态
+        # 决定是否执行，产出再经同一套细粒度过滤，保证「规范未勾选 → 不报」。
+        if self.plugins:
+            plugin_checkers: List[Any] = [self.plugin_rule_checker]
+            plugin_checkers.extend(_PluginAdapter(p) for p in self.plugins if p.kind == "python" and p.check is not None)
+            for checker in plugin_checkers:
+                if isinstance(checker, PluginRuleChecker) and opts.enabled_items is not None:
+                    issues, passed = checker.check_with_items(doc, config, opts.enabled_items)
+                else:
+                    issues, passed = checker.check(doc, config)
+                if opts.enabled_items is not None:
+                    issues, removed = filter_issues_by_enabled(issues, opts.enabled_items)
+                    if removed:
+                        skipped_count += removed
+                all_issues.extend(issues)
+                total_passed += passed
 
         # 3. 统一分配连续问题序号（1-based）
         for idx, iss in enumerate(all_issues, start=1):

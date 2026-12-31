@@ -1,0 +1,46 @@
+# 示例：声明式规则插件（零代码）
+#
+# 使用方法：把本文件复制到插件目录（默认 ~/.auditdoc_guard/plugins/），
+# 重启软件后，规范管理页「插件扩展」组即可看到「示例·待办标记」「示例·过期年份」两项。
+#
+# 语法说明：
+#   plugin.items — 目录项（决定规范页能否勾选、规范 YAML 写到哪里）
+#   rules        — 具体规则，每条引用一个 item，按 scope 扫描文本，pattern 为 Python 正则
+
+plugin:
+  id: example.basic            # 唯一前缀；items 的 id 必须以它开头
+  name: 示例规则包
+  version: "1.0"
+  description: 演示声明式规则的写法，可按需修改后使用。
+  items:
+    - id: example.basic.todo
+      label: 示例·待办标记
+      group: plugin            # plugin = 「插件扩展」组；也可填 paragraph / table / amount 等
+      rule_id: EX-TODO
+      path: [example, check_todo]   # 规范 YAML 中的开关路径（可选）
+      default: false
+      description: 正文出现 TODO / 待补充 / XXX 等占位标记。
+    - id: example.basic.old_year
+      label: 示例·过期年份
+      group: paragraph
+      rule_id: EX-OLD-YEAR
+      path: [example, check_old_year]
+      default: false
+      description: 正文出现 2020–2022 年份（可按需调整）。
+
+rules:
+  - item: example.basic.todo
+    scope: body                # body = 仅正文段落；paragraph = 全文；cell = 表格单元格
+    pattern: '(?i)\bTODO\b|待补充|XXX+|【待定】'
+    severity: warning
+    label: 待办标记
+    expected: 正式报告不应残留待办标记
+    suggestion: 发现「{m}」，请补充完整或删除。
+
+  - item: example.basic.old_year
+    scope: body
+    pattern: '\b202[0-2]\s*年'
+    severity: info
+    label: 过期年份
+    expected: 年份应为当前报告年度
+    suggestion: 发现「{m}」，请核对是否为本期报告年度。

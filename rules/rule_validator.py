@@ -138,6 +138,17 @@ class RuleValidator:
                 ):
                     self._validate_non_negative_num(f"page.{mkey}", page_cfg.get(mkey), errors)
 
+        # 5. 校验正文千分位数字检查开关
+        bn_cfg = config.get("body_number")
+        if bn_cfg is not None:
+            if not isinstance(bn_cfg, dict):
+                errors.append("body_number 必须为映射对象。")
+            else:
+                for bkey in ("check_inner_spaces", "check_two_decimals"):
+                    bval = bn_cfg.get(bkey)
+                    if bval is not None and not isinstance(bval, bool):
+                        errors.append(f"body_number.{bkey} 必须为布尔值（true/false）。")
+
         return ValidationResult(valid=len(errors) == 0, errors=errors, warnings=warnings)
 
     def _validate_font_block(self, path: str, font_cfg: Any, errors: List[str]) -> None:

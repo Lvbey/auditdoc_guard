@@ -24,6 +24,7 @@ GROUP_AMOUNT = "amount"
 GROUP_INVISIBLE = "invisible_chars"
 GROUP_PAGE = "page"
 GROUP_HIDDEN = "hidden_info"
+GROUP_PLUGIN = "plugin"  # 插件扩展（动态注入，可为本组或任一内置组）
 
 CHECK_GROUPS: List[Tuple[str, str]] = [
     (GROUP_FONT, "字体与字号"),
@@ -34,6 +35,7 @@ CHECK_GROUPS: List[Tuple[str, str]] = [
     (GROUP_INVISIBLE, "不可见字符扫描"),
     (GROUP_PAGE, "页面格式与分节"),
     (GROUP_HIDDEN, "文档隐藏信息"),
+    (GROUP_PLUGIN, "插件扩展"),
 ]
 
 GROUP_LABEL: Dict[str, str] = dict(CHECK_GROUPS)
@@ -324,6 +326,32 @@ def _build_catalog() -> List[CatalogItem]:
             default_value=False,
             description="检测左右括号语言类型不一致的情况，如「（2024 年度)」「(见附注）」。",
         )
+    )
+
+    # 正文千分位数字格式（仅含逗号千位分隔符的数字；默认关闭，需在规范中显式启用）
+    items.extend(
+        [
+            CatalogItem(
+                item_id="body_number.inner_spaces",
+                group=GROUP_PARAGRAPH,
+                label="正文千分位数字中间空格",
+                value_kind=VK_FLAG,
+                rule_patterns=("BODY-NUM-INNER-WS",),
+                path=("body_number", "check_inner_spaces"),
+                default_value=False,
+                description="检测正文段落中含千位分隔符的数字中间是否有空格，如「1, 234.56」「1 ,234」。无逗号数字不检查。",
+            ),
+            CatalogItem(
+                item_id="body_number.two_decimals",
+                group=GROUP_PARAGRAPH,
+                label="正文千分位数字两位小数",
+                value_kind=VK_FLAG,
+                rule_patterns=("BODY-NUM-DECIMALS",),
+                path=("body_number", "check_two_decimals"),
+                default_value=False,
+                description="检测正文段落中含千位分隔符的数字末尾是否保留两位小数，如「1,234」「1,234.5」不合规。无逗号数字不检查。",
+            ),
+        ]
     )
 
     # ── 表格单元格：字体 + 对齐 ──
@@ -661,6 +689,10 @@ for _role, _ in _PARA_ROLES:
 LEGACY_TO_CATALOG.setdefault("align_paragraph", []).append("align.unknown_role")
 # 括号混用检测挂在 paragraph 模块下，与段落对齐项同组迁移（旧规范默认视为未启用）
 LEGACY_TO_CATALOG.setdefault("align_paragraph", []).append("bracket.mixed_pair")
+# 正文千分位数字检测同样挂在 paragraph 模块下
+LEGACY_TO_CATALOG.setdefault("align_paragraph", []).extend(
+    ["body_number.inner_spaces", "body_number.two_decimals"]
+)
 LEGACY_TO_CATALOG.setdefault("font_digit", []).append("body.font.digit_font")
 for _col, _ in _TABLE_COLS:
     if _col == "amount":
@@ -735,6 +767,60 @@ CATALOG_BY_GROUP: Dict[str, List[CatalogItem]] = {g: [] for g, _ in CHECK_GROUPS
 for _it in CATALOG:
     CATALOG_BY_GROUP[_it.group].append(_it)
 
+# ── 插件目录项动态注入 ──
+
+_PLUGIN_ITEMS: List[CatalogItem] = []
+
+
+def _all_items() -> List[CatalogItem]:
+    """内置目录 + 已注册的插件目录项。"""
+    return CATALOG + _PLUGIN_ITEMS
+
+
+def register_plugin_items(items: List[CatalogItem]) -> List[str]:
+    """把插件目录项注入全局目录；返回被拒绝的 item_id（与内置冲突或重复）。"""
+    rejected: List[str] = []
+    for it in items:
+        if it.item_id in CATALOG_BY_ID:
+            rejected.append(it.item_id)
+            continue
+        CATALOG_BY_ID[it.item_id] = it
+        CATALOG_BY_GROUP.setdefault(it.group, []).append(it)
+        _PLUGIN_ITEMS.append(it)
+    if _PLUGIN_ITEMS:
+        # 兼容层按分组镜像，需同步
+        try:
+            from rules import check_items as _ci
+
+            _ci.ITEMS_BY_MODULE.clear()
+            _ci.ITEMS_BY_MODULE.update({m: list(v) for m, v in CATALOG_BY_GROUP.items()})
+            _ci.CHECK_ITEMS[:] = [it for g, _ in CHECK_GROUPS for it in CATALOG_BY_GROUP.get(g, [])]
+        except Exception:  # noqa: BLE001
+            pass
+    return rejected
+
+
+def unregister_plugin_items() -> None:
+    """移除全部插件目录项（重新加载插件前调用）。"""
+    for it in _PLUGIN_ITEMS:
+        CATALOG_BY_ID.pop(it.item_id, None)
+        lst = CATALOG_BY_GROUP.get(it.group)
+        if lst and it in lst:
+            lst.remove(it)
+    _PLUGIN_ITEMS.clear()
+    try:
+        from rules import check_items as _ci
+
+        _ci.ITEMS_BY_MODULE.clear()
+        _ci.ITEMS_BY_MODULE.update({m: list(v) for m, v in CATALOG_BY_GROUP.items()})
+        _ci.CHECK_ITEMS[:] = [it for g, _ in CHECK_GROUPS for it in CATALOG_BY_GROUP.get(g, [])]
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def plugin_items() -> List[CatalogItem]:
+    return list(_PLUGIN_ITEMS)
+
 
 # ── 规范 checks 节读写 ──
 
@@ -770,12 +856,12 @@ def write_checks(config: Dict[str, Any], checks: Dict[str, Dict[str, Any]]) -> D
     ordered: List[Dict[str, Any]] = []
     # 避免共享 path（如 body.font 与正文字号多个项）被误删：先收集所有启用项路径
     enabled_paths: Dict[Tuple[str, ...], List[str]] = {}
-    for it in CATALOG:
+    for it in _all_items():
         state = checks.get(it.item_id)
         if state is None or state.get("enabled", False):
             enabled_paths.setdefault(it.path, []).append(it.item_id)
 
-    for it in CATALOG:
+    for it in _all_items():
         state = checks.get(it.item_id)
         if state is None:
             continue
@@ -841,7 +927,7 @@ def sync_checks_from_config(config: Dict[str, Any]) -> Dict[str, Dict[str, Any]]
     """
     cfg = config if isinstance(config, dict) else {}
     out: Dict[str, Dict[str, Any]] = {}
-    for it in CATALOG:
+    for it in _all_items():
         v = _dig(cfg, it.path) if it.path else None
         if it.value_kind == VK_FLAG:
             if v is None:
@@ -928,7 +1014,7 @@ def format_item_value(item: CatalogItem, value: Any) -> str:
 def checks_summary(checks: Dict[str, Dict[str, Any]]) -> Dict[str, List[Tuple[str, str]]]:
     """按分组汇总启用的检查项 → {group: [(label, 可读值), ...]}（用于检查页按组展示）。"""
     out: Dict[str, List[Tuple[str, str]]] = {g: [] for g, _ in CHECK_GROUPS}
-    for it in CATALOG:
+    for it in _all_items():
         st = checks.get(it.item_id)
         if not st or not st.get("enabled", False):
             continue
@@ -938,7 +1024,7 @@ def checks_summary(checks: Dict[str, Dict[str, Any]]) -> Dict[str, List[Tuple[st
 
 def enabled_rule_filter(checks: Dict[str, Dict[str, Any]]):
     """返回判断函数：rule_id 对应目录项被禁用时返回 True；全部启用时返回 None。"""
-    disabled = [it for it in CATALOG if it.rule_patterns and not checks.get(it.item_id, {}).get("enabled", False)]
+    disabled = [it for it in _all_items() if it.rule_patterns and not checks.get(it.item_id, {}).get("enabled", False)]
     if not disabled:
         return None
 
@@ -968,7 +1054,7 @@ def _match_pattern(rule_id: str, pattern: str) -> bool:
 
 def find_item_for_rule(rule_id: str) -> Optional[CatalogItem]:
     """rule_id → 目录项（用于结果页归属）。"""
-    for it in CATALOG:
+    for it in _all_items():
         for pat in it.rule_patterns:
             if _match_pattern(rule_id, pat):
                 return it
@@ -994,19 +1080,19 @@ def default_checks() -> Dict[str, Dict[str, Any]]:
     """全部目录项启用并取默认值（新建规范的起点）。"""
     return {
         it.item_id: {"enabled": True, "value": it.default_value}
-        for it in CATALOG
+        for it in _all_items()
     }
 
 
 def empty_checks() -> Dict[str, Dict[str, Any]]:
     """全部禁用（用于「从零组装」）。"""
-    return {it.item_id: {"enabled": False, "value": None} for it in CATALOG}
+    return {it.item_id: {"enabled": False, "value": None} for it in _all_items()}
 
 
 def checks_to_config_pair(checks: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
     """规范化：保证每个目录项都有条目且 value 类型正确。"""
     out: Dict[str, Dict[str, Any]] = {}
-    for it in CATALOG:
+    for it in _all_items():
         st = checks.get(it.item_id) or {}
         enabled = bool(st.get("enabled", False))
         value = st.get("value")
@@ -1019,7 +1105,7 @@ def checks_to_config_pair(checks: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[s
 def validate_checks(checks: Dict[str, Dict[str, Any]]) -> List[str]:
     """校验组装结果（值类型/范围），返回错误列表。"""
     errors: List[str] = []
-    for it in CATALOG:
+    for it in _all_items():
         st = checks.get(it.item_id)
         if not st or not st.get("enabled", False):
             continue
@@ -1032,8 +1118,9 @@ def validate_checks(checks: Dict[str, Dict[str, Any]]) -> List[str]:
             if it.value_kind == VK_INT:
                 if int(v) != v or v < 0 or v > 6:
                     errors.append(f"「{label}」必须为 0 到 6 之间的整数，当前为：{v}")
-            elif v < 0 or v > 200:
-                errors.append(f"「{label}」必须在 0 到 200 之间，当前为：{v}")
+            elif v < 0 or v > (200 if it.unit in ("pt", "字符", "mm") else 100000):
+                limit = 200 if it.unit in ("pt", "字符", "mm") else 100000
+                errors.append(f"「{label}」必须在 0 到 {limit} 之间，当前为：{v}")
         elif it.value_kind == VK_CHOICE:
             valid = [str(c).upper() for c, _ in it.choices]
             if v is None or str(v).upper() not in valid:

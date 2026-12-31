@@ -52,6 +52,8 @@ class TestCatalogRegistry(unittest.TestCase):
         self.assertGreater(len(CATALOG), 150)
         self.assertEqual(len(CATALOG_BY_GROUP), len(CHECK_MODULES))
         for group, items in CATALOG_BY_GROUP.items():
+            if group == "plugin":
+                continue  # 插件组动态注入，无插件时为空
             self.assertTrue(items, f"分组 {group} 为空")
         ids = [it.item_id for it in CATALOG]
         self.assertEqual(len(ids), len(set(ids)), "目录项 ID 必须唯一")
@@ -104,7 +106,10 @@ class TestCatalogRegistry(unittest.TestCase):
 
     def test_module_toggle_helpers(self):
         en = default_enabled_map()
-        self.assertTrue(all(module_enabled(en, m) for m in ITEMS_BY_MODULE))
+        for m in ITEMS_BY_MODULE:
+            if m == "plugin":
+                continue  # 插件组动态，无插件时为空
+            self.assertTrue(module_enabled(en, m), m)
         set_module_enabled(en, "font", False)
         self.assertFalse(module_enabled(en, "font"))
         self.assertTrue(module_enabled(en, "page"))

@@ -371,8 +371,9 @@ def build_sample_audit_full() -> Path:
     normal.font.name = "Times New Roman"
     normal.font.size = Pt(12)
     rPr = normal.element.get_or_add_rPr()
-    rFonts = rPr.find(qn("w:rFonts")) or OxmlElement("w:rFonts")
-    if rFonts.getparent() is None:
+    rFonts = rPr.find(qn("w:rFonts"))
+    if rFonts is None:
+        rFonts = OxmlElement("w:rFonts")
         rPr.insert(0, rFonts)
     rFonts.set(qn("w:eastAsia"), "宋体")
     rFonts.set(qn("w:ascii"), "Times New Roman")

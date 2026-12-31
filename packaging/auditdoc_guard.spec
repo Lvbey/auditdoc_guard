@@ -15,6 +15,8 @@ datas = [
     (str(PROJECT_ROOT / "assets"), "assets"),
     (str(PROJECT_ROOT / "LIMITATIONS.md"), "."),
     (str(PROJECT_ROOT / "docs" / "USER_MANUAL.md"), "docs"),
+    (str(PROJECT_ROOT / "docs" / "PLUGIN_GUIDE.md"), "docs"),
+    (str(PROJECT_ROOT / "packaging" / "plugin_examples"), "plugin_examples"),
 ]
 
 hiddenimports = [

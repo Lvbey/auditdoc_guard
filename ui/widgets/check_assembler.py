@@ -99,7 +99,7 @@ class _ItemEditor(QWidget):
         elif kind == VK_NUMBER:
             self._num = _NoWheelDouble()
             self._num.setDecimals(2)
-            self._num.setRange(0.0, 200.0)
+            self._num.setRange(0.0, 100000.0)
             self._num.setSingleStep(0.5)
             lay.addWidget(self._num, 1)
             if item.unit:

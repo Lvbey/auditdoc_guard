@@ -130,17 +130,31 @@ def _build_issue(
     rule_id = RULE_NUMBER if kind == "number" else RULE_TEXT
     kind_cn = _KIND_CN[kind]
     pos_cn = _POS_CN[pos]
-    shown = para.text.strip(_WS_CHARS)
-    shown = (shown[:18] + "…") if len(shown) > 18 else shown
+    # 对应文本保留原始空格（含首尾），便于在 Word 中原样查找；
+    # 过长时截断中间内容但保留首尾空格
+    raw = para.text
+    if len(raw) > 30:
+        lead_ws = _LEAD_RE.match(raw).group(0) if _LEAD_RE.match(raw) else ""
+        trail_ws = _TRAIL_RE.search(raw).group(0) if _TRAIL_RE.search(raw) else ""
+        raw = f"{lead_ws}{raw.strip(_WS_CHARS)[:24]}…{trail_ws}"
+    # 建议文案用可见化形式标出空格，用户才知道要删什么
+    raw_visible = _visible(raw)
     col_note = f"（{col_type.value}）" if col_type and col_type != TableColumnType.UNKNOWN else ""
     if pos == "inner":
-        actual = f"{kind_cn}「{shown}」{pos_cn}夹有空格：{_visible(ws)}"
+        actual = f"{kind_cn}「{raw_visible}」{pos_cn}夹有空格：{_visible(ws)}"
         expected = f"{kind_cn}内容中间不应有空格"
-        suggestion = f"请删除「{shown}」中间的空格，保证{kind_cn}内容连续。"
+        if kind == "number":
+            suggestion = (
+                f"请删除「{raw_visible}」中间的空格（{_visible(ws)}）；"
+                f"若原意为千分位，应改为「{raw_visible.replace(_visible(ws), ',')}」。"
+            )
+        else:
+            suggestion = f"请删除「{raw_visible}」中间的空格（{_visible(ws)}），改为「{_visible(raw.replace(ws, '', 1))}」。"
     else:
-        actual = f"{kind_cn}「{shown}」{pos_cn}有空格：{_visible(ws)}"
+        actual = f"{kind_cn}「{raw_visible}」{pos_cn}有空格：{_visible(ws)}"
         expected = f"{kind_cn}内容{pos_cn}不应有空格"
-        suggestion = f"请删除「{shown}」{pos_cn}的空格。"
+        fixed = raw[len(ws):] if pos == "leading" else raw[: -len(ws)]
+        suggestion = f"请删除「{raw_visible}」{pos_cn}的空格（{_visible(ws)}），改为「{fixed}」。"
     return CheckIssue(
         issue_id=0,
         file_name=doc.file_name,
@@ -152,7 +166,7 @@ def _build_issue(
         severity=Severity.WARNING,
         rule_id=rule_id,
         suggestion=suggestion,
-        text_snippet=shown,
+        text_snippet=raw,  # 保留原始空格，便于在 Word 中原样查找
     )
 
 

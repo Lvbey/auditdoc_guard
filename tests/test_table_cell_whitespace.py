@@ -148,6 +148,23 @@ class TestCellWhitespaceEngineIntegration(unittest.TestCase):
             # 正文段落不受影响
             self.assertTrue(all(i.location.table_index is not None for i in nums + txts))
 
+            # 对应文本保留原始空格（便于在 Word 中原样查找）；建议文案用可见化形式标出空格
+            snippets = {i.text_snippet for i in nums}
+            self.assertIn(" 1,234.56", snippets)
+            self.assertIn("1 234.56", snippets)
+            self.assertIn("2,345.67 ", snippets)
+            self.assertIn(" 主营业务收入", {i.text_snippet for i in txts})
+            for i in nums + txts:
+                self.assertIn("␣", i.suggestion, i.suggestion)
+                self.assertIn("改为「", i.suggestion)
+            lead = next(i for i in nums if i.text_snippet == " 1,234.56")
+            self.assertEqual(lead.suggestion, "请删除「␣1,234.56」左侧的空格（␣），改为「1,234.56」。")
+            inner = next(i for i in nums if i.text_snippet == "1 234.56")
+            self.assertEqual(
+                inner.suggestion,
+                "请删除「1␣234.56」中间的空格（␣）；若原意为千分位，应改为「1,234.56」。",
+            )
+
     def test_only_number_enabled_skips_text(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)
@@ -199,6 +216,65 @@ class TestValidator(unittest.TestCase):
 
         bad2 = {**base, "table": {"cell_whitespace": "all"}}
         self.assertFalse(RuleValidator().validate(bad2).valid)
+
+
+class TestResultsPageCopy(unittest.TestCase):
+    """结果页：无规则编号列；「对应文本」右键复制保留原始空格。"""
+
+    def test_columns_and_copy_keep_raw_whitespace(self) -> None:
+        import os
+
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+
+        app = QApplication.instance() or QApplication([])
+        from core.models import (
+            CheckIssue,
+            ContentArea,
+            DocumentCheckResult,
+            IssueCategory,
+            LocationRef,
+            Severity,
+        )
+        from ui.pages.results_page import ResultsPage
+
+        page = ResultsPage()
+        headers = [page.table.horizontalHeaderItem(c).text() for c in range(page.table.columnCount())]
+        self.assertEqual(len(headers), 10)
+        self.assertNotIn("规则编号", headers)
+
+        iss = CheckIssue(
+            issue_id=1,
+            file_name="t.docx",
+            location=LocationRef(area=ContentArea.BODY, paragraph_index=1, table_index=2, row_index=3, col_index=2),
+            category=IssueCategory.TABLE,
+            check_item="表格数字内容空格",
+            actual_value="数字「␣222,235.20」左侧有空格：␣",
+            expected_value="数字内容左侧不应有空格",
+            severity=Severity.WARNING,
+            rule_id=RULE_NUMBER,
+            suggestion="请删除「␣222,235.20」左侧的空格（␣），改为「222,235.20」。",
+            text_snippet=" 222,235.20",
+        )
+        page.set_results([DocumentCheckResult(file_name="t.docx", file_path="/tmp/t.docx", issues=[iss])])
+
+        # 表格坐标优先于段落坐标给出定位指引
+        self.assertIn("第 2 个表格", iss.location.locate_hint())
+        self.assertIn("第 3 行第 2 列", iss.location.locate_hint())
+
+        cb = QApplication.clipboard()
+        col_snippet = page._col_of("对应文本")
+        page._copy_cell(0, col_snippet)
+        self.assertEqual(cb.text(), " 222,235.20")
+        page._copy_snippet(0)
+        self.assertEqual(cb.text(), " 222,235.20")
+        page._copy_row(0)
+        self.assertIn("\t 222,235.20\t", cb.text())
+        page._copy_location(0)
+        self.assertIn("第 2 个表格", cb.text())
+        # 详情面板不再显示规则编号
+        page.table.selectRow(0)
+        self.assertNotIn(RULE_NUMBER, page.detail_box.toPlainText())
 
 
 if __name__ == "__main__":

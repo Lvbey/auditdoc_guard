@@ -241,6 +241,12 @@ class LocationRef:
         """给出在 Word 中快速找到该位置的 Humans 可操作指引。"""
         a = self.area
         if a == ContentArea.BODY:
+            # 表格内段落 area 可能为 BODY 但带表格坐标，此时按单元格指引，避免误报为正文段落
+            if self.table_index is not None:
+                hint = f"正文中第 {self.table_index} 个表格"
+                if self.row_index is not None and self.col_index is not None:
+                    hint += f"，第 {self.row_index} 行第 {self.col_index} 列单元格"
+                return hint
             if self.paragraph_index is not None:
                 return (
                     f"正文第 {self.paragraph_index} 个段落（Word 中可用 Ctrl+H 搜索下方文本定位；"

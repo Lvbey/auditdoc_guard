@@ -88,7 +88,7 @@ class ResultsPage(QWidget):
         self.cmb_severity = QComboBox()
         self.cmb_severity.addItems(["全部级别"] + [s.value for s in Severity])
         self.edt_keyword = QLineEdit()
-        self.edt_keyword.setPlaceholderText("输入关键词搜索位置、规则编号、文本片段或建议...")
+        self.edt_keyword.setPlaceholderText("输入关键词搜索位置、检查项目、文本片段或建议...")
 
         for w in (self.cmb_file, self.cmb_category, self.cmb_severity):
             w.currentIndexChanged.connect(self._apply_filters)
@@ -102,7 +102,7 @@ class ResultsPage(QWidget):
 
         splitter = QSplitter(Qt.Orientation.Vertical)
 
-        self.table = QTableWidget(0, 11)
+        self.table = QTableWidget(0, 10)
         self.table.setHorizontalHeaderLabels(
             [
                 "序号",
@@ -114,7 +114,6 @@ class ResultsPage(QWidget):
                 "实际值",
                 "期望值",
                 "严重程度",
-                "规则编号",
                 "处理建议",
             ]
         )
@@ -127,6 +126,9 @@ class ResultsPage(QWidget):
         self.table.setColumnWidth(3, 150)
         self.table.setColumnWidth(5, 220)
         self.table.itemSelectionChanged.connect(self._on_row_selected)
+        # 「对应文本」等列支持右键复制（原始文本含空格，可直接粘贴到 Word 查找）
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._on_table_context_menu)
 
         self.detail_box = QTextEdit()
         self.detail_box.setReadOnly(True)
@@ -208,7 +210,6 @@ class ResultsPage(QWidget):
                 iss.actual_value,
                 iss.expected_value,
                 iss.severity.value,
-                iss.rule_id,
                 iss.suggestion,
             ]
             for col_idx, val in enumerate(vals):
@@ -233,7 +234,7 @@ class ResultsPage(QWidget):
         page_str = f"第 {iss.page_number} 页" if iss.page_number is not None else "未映射（采用结构化定位，不伪造页码）"
         risk_line = f"风险分类：{iss.risk_type}\n" if iss.risk_type else ""
         detail = (
-            f"【#{iss.issue_id} {iss.severity.value} · {iss.category.value}】{iss.check_item}（{iss.rule_id}）\n"
+            f"【#{iss.issue_id} {iss.severity.value} · {iss.category.value}】{iss.check_item}\n"
             f"所属文件：{iss.file_name} | 页码：{page_str}\n"
             f"精确定位：{loc.format_position()}\n"
             f"📍 如何找到：{loc.locate_hint()}\n"
@@ -243,6 +244,92 @@ class ResultsPage(QWidget):
             f"处理建议：{iss.suggestion}"
         )
         self.detail_box.setPlainText(detail)
+
+    def _on_table_context_menu(self, pos) -> None:
+        """表格右键菜单：复制单元格 / 复制对应文本（原始值）/ 复制整行 / 复制定位信息。"""
+        from PySide6.QtWidgets import QMenu
+
+        idx = self.table.indexAt(pos)
+        if not idx.isValid():
+            return
+        row, col = idx.row(), idx.column()
+        if row < 0 or row >= len(self._filtered_issues):
+            return
+        iss = self._filtered_issues[row]
+        header = self.table.horizontalHeaderItem(col).text() if self.table.horizontalHeaderItem(col) else ""
+        col_snippet = self._col_of("对应文本")
+
+        menu = QMenu(self)
+        act_cell = menu.addAction(f"复制「{header}」单元格")
+        if col == col_snippet and iss.text_snippet:
+            menu.setDefaultAction(act_cell)
+        menu.addSeparator()
+        act_text = menu.addAction("复制对应文本（原始文本，含空格）")
+        act_text.setEnabled(bool(iss.text_snippet))
+        act_loc = menu.addAction("复制精确定位信息")
+        menu.addSeparator()
+        act_row = menu.addAction("复制整行（制表符分隔，可粘贴到 Excel）")
+
+        chosen = menu.exec(self.table.viewport().mapToGlobal(pos))
+        if chosen is act_cell:
+            self._copy_cell(row, col)
+        elif chosen is act_text:
+            self._copy_snippet(row)
+        elif chosen is act_loc:
+            self._copy_location(row)
+        elif chosen is act_row:
+            self._copy_row(row)
+
+    def _col_of(self, header_text: str) -> int:
+        for c in range(self.table.columnCount()):
+            it = self.table.horizontalHeaderItem(c)
+            if it and it.text() == header_text:
+                return c
+        return -1
+
+    @staticmethod
+    def _to_clipboard(text: str) -> None:
+        from PySide6.QtWidgets import QApplication
+
+        QApplication.clipboard().setText(text)
+
+    def _copy_cell(self, row: int, col: int) -> None:
+        """复制单元格；「对应文本」列复制原始 text_snippet（保留首尾空格，可直接粘贴到 Word 查找）。"""
+        if row < 0 or row >= len(self._filtered_issues):
+            return
+        iss = self._filtered_issues[row]
+        if col == self._col_of("对应文本") and iss.text_snippet:
+            self._to_clipboard(iss.text_snippet)
+            return
+        item = self.table.item(row, col)
+        self._to_clipboard(item.text() if item else "")
+
+    def _copy_snippet(self, row: int) -> None:
+        if 0 <= row < len(self._filtered_issues):
+            self._to_clipboard(self._filtered_issues[row].text_snippet or "")
+
+    def _copy_location(self, row: int) -> None:
+        if not (0 <= row < len(self._filtered_issues)):
+            return
+        iss = self._filtered_issues[row]
+        loc = iss.location
+        page = f"第 {iss.page_number} 页 | " if iss.page_number is not None else ""
+        self._to_clipboard(f"{iss.file_name} | {page}{loc.format_position()} | {loc.locate_hint()}")
+
+    def _copy_row(self, row: int) -> None:
+        """整行制表符分隔，可直接粘贴到 Excel；「对应文本」用原始值。"""
+        if not (0 <= row < len(self._filtered_issues)):
+            return
+        iss = self._filtered_issues[row]
+        col_snippet = self._col_of("对应文本")
+        cells = []
+        for c in range(self.table.columnCount()):
+            if c == col_snippet and iss.text_snippet:
+                cells.append(iss.text_snippet)
+            else:
+                it = self.table.item(row, c)
+                cells.append(it.text() if it else "")
+        self._to_clipboard("\t".join(cells))
 
     @staticmethod
     def _make_kpi(label: str, value: str, color: str):

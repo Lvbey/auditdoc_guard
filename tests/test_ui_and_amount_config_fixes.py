@@ -181,7 +181,11 @@ class TestUIAndAmountConfigFixes(unittest.TestCase):
         self.assertIn("CheckAssembler", rules_src)
 
         self.assertIn('"对应文本"', results_src)
-        self.assertIn("QTableWidget(0, 11)", results_src)
+        self.assertIn("QTableWidget(0, 10)", results_src)
+        # 规则编号列已移除；对应文本等列支持右键复制
+        self.assertNotIn('"规则编号"', results_src)
+        self.assertIn("CustomContextMenu", results_src)
+        self.assertIn("复制对应文本", results_src)
         self.assertIn("preferred_profile_id", check_src)
 
 

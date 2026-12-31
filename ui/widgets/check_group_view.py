@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QPointF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPolygonF
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -20,6 +21,69 @@ from PySide6.QtWidgets import (
 )
 
 from rules.check_catalog import CHECK_GROUPS, checks_summary, merge_checks_with_config
+
+
+class _ArrowLinkLabel(QLabel):
+    """带自绘右箭头的文字链接：文字后画一个「›」形小箭头，不依赖字体字形。
+
+    鼠标悬停时文字加下划线、箭头加深，提示可点击。
+    """
+
+    clicked = Signal()
+    _ARROW_W = 12
+
+    def __init__(self, text: str, parent=None) -> None:
+        super().__init__(text, parent)
+        self._hover = False
+        self.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        self._apply_style()
+
+    def _apply_style(self) -> None:
+        deco = "underline" if self._hover else "none"
+        self.setStyleSheet(f"color: #2563EB; font-size: 12px; text-decoration: {deco};")
+
+    def enterEvent(self, event) -> None:  # noqa: N802
+        self._hover = True
+        self._apply_style()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        self._hover = False
+        self._apply_style()
+        super().leaveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
+        super().mouseReleaseEvent(event)
+
+    def sizeHint(self):  # noqa: N802
+        s = super().sizeHint()
+        s.setWidth(s.width() + self._ARROW_W + 4)
+        return s
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        # 悬停时箭头加深；与文字同色系
+        p.setBrush(QColor("#1D4ED8" if self._hover else "#2563EB"))
+        cx = self.width() - self._ARROW_W
+        cy = self.height() // 2
+        # 「›」形实心尖角，宽 5 高 9
+        poly = QPolygonF(
+            [
+                QPointF(cx, cy - 4.5),
+                QPointF(cx + 1.2, cy - 4.5),
+                QPointF(cx + 5.2, cy),
+                QPointF(cx + 1.2, cy + 4.5),
+                QPointF(cx, cy + 4.5),
+                QPointF(cx + 4.0, cy),
+            ]
+        )
+        p.drawPolygon(poly)
+        p.end()
 
 
 class _Pill(QLabel):
@@ -92,10 +156,11 @@ class CheckGroupView(QWidget):
         self.lbl_summary = QLabel("尚未选择检查规范。")
         self.lbl_summary.setStyleSheet("color: #475569; font-size: 12px;")
         head.addWidget(self.lbl_summary, 1)
-        self.btn_go_rules = QLabel("在「检查规范」页组装检查项 ›")
+        # 「去组装」链接：文字 + 自绘小箭头（不依赖字体里的 › 字形）
+        self.btn_go_rules = _ArrowLinkLabel("在「检查规范」页组装检查项")
         self.btn_go_rules.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_go_rules.setStyleSheet("color: #2563EB; font-size: 12px; text-decoration: underline;")
-        self.btn_go_rules.mousePressEvent = lambda _e: self.link_to_rules.emit()  # type: ignore[method-assign]
+        self.btn_go_rules.setStyleSheet("color: #2563EB; font-size: 12px;")
+        self.btn_go_rules.clicked.connect(self.link_to_rules.emit)
         head.addWidget(self.btn_go_rules)
         outer.addLayout(head)
 

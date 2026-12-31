@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from PySide6.QtCore import QThread, Signal
 
 from core.check_engine import CheckEngine, CheckOptions
 from core.models import DocumentCheckResult
+from core.page_mapper import PageMapper
 
 
 class BatchCheckWorker(QThread):
@@ -24,6 +25,7 @@ class BatchCheckWorker(QThread):
         file_paths: Sequence[Path],
         profile_config: Dict[str, Any],
         options: CheckOptions,
+        map_pages: bool = False,
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -31,6 +33,7 @@ class BatchCheckWorker(QThread):
         self.file_paths = list(file_paths)
         self.profile_config = profile_config
         self.options = options
+        self.map_pages = map_pages
         self._cancelled = False
 
     def cancel(self) -> None:
@@ -39,6 +42,7 @@ class BatchCheckWorker(QThread):
     def run(self) -> None:
         results: List[DocumentCheckResult] = []
         total = len(self.file_paths)
+        mapper = PageMapper() if self.map_pages else None
 
         for idx, path in enumerate(self.file_paths, start=1):
             if self._cancelled:
@@ -58,6 +62,24 @@ class BatchCheckWorker(QThread):
                     error_code="UNEXPECTED_ERROR",
                     error_message=str(exc),
                 )
+
+            # 可信页码映射：通过本地 Word/WPS/LibreOffice 渲染回填真实页码
+            if mapper is not None and res.status == "ok":
+                self.progress_changed.emit(idx - 1, total, path.name, "正在映射页码（调用本地渲染引擎）")
+                try:
+                    summary = mapper.map_document_pages(path, self.engine.parser.parse(path), res)
+                    if summary.mapped_paragraphs:
+                        res.parse_limitations.append(
+                            f"页码映射：{summary.engine_used} 渲染 {summary.total_pages} 页，"
+                            f"{summary.mapped_paragraphs}/{summary.total_paragraphs} 处定位成功。"
+                        )
+                    else:
+                        res.parse_limitations.append(
+                            f"页码映射未生效：{summary.reason}"
+                        )
+                except Exception as exc:
+                    res.parse_limitations.append(f"页码映射失败：{exc}")
+
             results.append(res)
             self.file_completed.emit(res)
             self.progress_changed.emit(idx, total, path.name, "已完成")

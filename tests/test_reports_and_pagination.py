@@ -96,14 +96,66 @@ class TestStage4ReportsAndPagination(unittest.TestCase):
             self.assertEqual(summary_none.engine_used, "none")
             self.assertTrue(all(p.location.page_number is None for p in doc.paragraphs))
 
-        # 2. 若当前环境安装了 LibreOffice，则真实渲染验证可信分页映射
-        if mapper.detect_available_engine() == "libreoffice":
-            summary_lo = mapper.map_document_pages(SAMPLES_DIR / "sample_audit_full.docx", doc, res)
-            self.assertEqual(summary_lo.engine_used, "libreoffice")
-            self.assertGreaterEqual(summary_lo.total_pages, 2)
-            self.assertGreater(summary_lo.mapped_paragraphs, 0)
+        # 2. 若当前环境有可用渲染引擎（Word/WPS COM 或 LibreOffice），真实渲染验证可信分页映射
+        engine_name = mapper.detect_available_engine()
+        if engine_name != "none":
+            summary = mapper.map_document_pages(SAMPLES_DIR / "sample_audit_full.docx", doc, res)
+            self.assertIn(summary.engine_used, ("word_com", "wps_com", "libreoffice"))
+            self.assertGreaterEqual(summary.total_pages, 2)
+            self.assertGreater(summary.mapped_paragraphs, 0)
             # 第 1 节正文应在第 1 页，第 2 节落款应在后续页
             self.assertEqual(doc.paragraphs[0].location.page_number, 1)
+            # 正文段落问题与表格单元格问题都应获得页码回填
+            mapped_issues = [i for i in res.issues if i.page_number is not None]
+            self.assertGreaterEqual(len(mapped_issues), 5)
+
+    def test_page_mapper_matching_logic_with_mocked_pages(self):
+        """不依赖真实渲染引擎，用 mock 页面文本验证匹配规则。"""
+        mapper = PageMapper()
+        doc = self.engine.parser.parse(SAMPLES_DIR / "sample_audit_full.docx")
+        cfg = self.engine.rule_manager.load_profile("audit_report_reference")
+        res = self.engine.check_parsed_document(doc, cfg)
+
+        # 构造两页 mock 文本：第 1 页含正文段落与表格 1 单元格，第 2 页含落款
+        para4_text = doc.paragraphs[3].text.replace("\u200b", "")  # 模拟 PDF 丢弃零宽字符
+        page1 = (
+            "2026年度财务收支审计报告\n一、审计基本情况\n"
+            "我们审计了某单位2026年度财务报表，相关财务数据核对无误，格式完全符合审计规范。\n"
+            + para4_text + "\n内部核对标记\n表1：重点费用审定金额明细表\n"
+            + "本期审定数 85000.5 上期审定数\n"  # 表格 1 第 3 行金额单元格（含上下文满足长度阈值）
+        )
+        page2 = "华审会计师事务所\n2026年12月29日"
+
+        # 先全部清空页码，避免被此前测试或其他调用污染
+        for p in doc.paragraphs:
+            p.location.page_number = None
+        for i in res.issues:
+            i.location.page_number = None
+
+        summary = mapper._match_paragraphs_to_pages([page1, page2], doc, res, "mock")
+
+        self.assertEqual(summary.total_pages, 2)
+        self.assertGreater(summary.mapped_paragraphs, 0)
+        # 含零宽字符的段落 4 也能匹配（归一化剔除不可见字符）
+        self.assertEqual(doc.paragraphs[3].location.page_number, 1)
+        # 落款落在第 2 页
+        self.assertEqual(doc.paragraphs[7].location.page_number, 2)
+        # 表格金额单元格问题获得页码
+        amt_issues = [i for i in res.issues if i.rule_id.startswith("AMT-") and i.location.table_index == 1]
+        self.assertTrue(amt_issues)
+        self.assertTrue(all(i.page_number == 1 for i in amt_issues))
+
+    def test_page_mapper_short_text_not_guessed(self):
+        """过短文本与多页重复文本不得猜测页码。"""
+        mapper = PageMapper()
+        doc = self.engine.parser.parse(SAMPLES_DIR / "sample_audit_full.docx")
+        # 两页都包含同一段落文本 -> 歧义，不写入页码
+        repeated = "我们审计了某单位2026年度财务报表，相关财务数据核对无误，格式完全符合审计规范。"
+        for p in doc.paragraphs:
+            p.location.page_number = None
+        mapper._match_paragraphs_to_pages([repeated, repeated], doc, None, "mock")
+        target = next(p for p in doc.paragraphs if p.text.startswith("我们审计了"))
+        self.assertIsNone(target.location.page_number)
 
     def test_cli_export_xlsx_and_html(self):
         with tempfile.TemporaryDirectory() as td:

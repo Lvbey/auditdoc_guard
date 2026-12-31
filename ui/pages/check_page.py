@@ -124,6 +124,18 @@ class CheckPage(QWidget):
         self.profile_combo.currentIndexChanged.connect(self._on_profile_changed)
         self.chk_remember_profile.toggled.connect(self._on_remember_toggled)
 
+        # 页码映射开关：调用本地 Word/WPS/LibreOffice 渲染以回填真实页码（较耗时，默认关闭）
+        map_row = QHBoxLayout()
+        self.chk_map_pages = QCheckBox("启用真实页码映射")
+        self.chk_map_pages.setToolTip(
+            "调用本机 Word/WPS/LibreOffice 将文档渲染为 PDF 以回填问题的真实页码。\n"
+            "未启用时采用结构化段落定位（不伪造页码）。\n"
+            "注意：会延长每个文件数秒的处理时间。"
+        )
+        map_row.addWidget(self.chk_map_pages)
+        map_row.addStretch()
+        cfg_layout.addLayout(map_row)
+
         # 当前规范组装的检查项（按组只读展示，组装在「检查规范」页完成）
         self.group_view = CheckGroupView()
         self.group_view.link_to_rules.connect(self.go_to_rules.emit)
@@ -282,7 +294,8 @@ class CheckPage(QWidget):
         self.progress_bar.setValue(0)
 
         self._worker = BatchCheckWorker(
-            self.engine, self._selected_files, profile_cfg, opts, parent=self
+            self.engine, self._selected_files, profile_cfg, opts,
+            map_pages=self.chk_map_pages.isChecked(), parent=self
         )
         self._worker.progress_changed.connect(self._on_progress)
         self._worker.all_finished.connect(self._on_finished)
